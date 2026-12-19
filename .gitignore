@@ -1,0 +1,26 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+build/
+.angular/
+coverage/
+*.tsbuildinfo
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS / editor
+.DS_Store
+.idea/
+
+# packages/contracts contém apenas declarações (.d.ts) — nenhum JS gerado
+packages/contracts/**/*.js
+packages/contracts/**/*.js.map

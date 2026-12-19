@@ -1,0 +1,15 @@
+{
+  "name": "schoolflow",
+  "private": true,
+  "description": "SchoolFlow - SaaS multi-tenant de gestão escolar. Atalhos opcionais: apps/api e apps/web são projetos npm independentes.",
+  "engines": {
+    "node": ">=20.19"
+  },
+  "scripts": {
+    "install:all": "npm --prefix apps/api install && npm --prefix apps/web install",
+    "dev:api": "npm --prefix apps/api run start:dev",
+    "dev:web": "npm --prefix apps/web start",
+    "db:up": "docker compose up -d",
+    "db:down": "docker compose down"
+  }
+}
