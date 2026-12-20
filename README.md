@@ -4,6 +4,15 @@ SaaS **multi-tenant** de gestão escolar: uma única aplicação compartilhada a
 
 > **Status:** fase inicial (bootstrap). O monorepo, o banco local, a API com health check e o frontend Angular já estão configurados. As funcionalidades de negócio serão entregues de forma incremental, guiadas por specs do [OpenSpec](#fluxo-de-desenvolvimento-openspec).
 
+## Sobre o projeto
+
+Projeto de portfólio conduzido por **Tiago Batista**, no papel de **Tech Lead com abordagem AI-first**: agentes de IA (Claude Code e skills oficiais do NestJS, do Prisma e do Angular) participam de todo o ciclo, da proposta à revisão. As decisões técnicas, os padrões e a validação final ficam com o tech lead. Na prática:
+
+- **Decisões registradas**: a arquitetura é definida em ADRs ([`docs/adr/`](docs/adr/)), com alternativas e histórico.
+- **Desenvolvimento orientado a spec**: cada mudança nasce como uma change do OpenSpec (proposta, design e tasks) antes de virar código.
+- **Agentes com regras explícitas**: `AGENTS.md` e as skills versionadas dizem aos agentes quais versões, padrões e limites seguir.
+- **Segurança desde o início**: nenhum segredo no repositório e varredura automática no CI (veja [Segurança](#segurança)).
+
 ## Arquitetura
 
 As decisões estão registradas na [ADR-001](docs/adr/ADR-001-initial-architecture.md). Em resumo:
@@ -50,12 +59,12 @@ schoolflow/
 ### 1. Banco de dados
 
 ```bash
-cp .env.example .env
+cp .env.example .env     # depois troque POSTGRES_PASSWORD no .env
 docker compose up -d
 docker compose ps        # aguarde o status "healthy"
 ```
 
-O PostgreSQL fica em `localhost:5433`. A porta 5433 evita conflito com outro Postgres que já use a 5432 no host. Para trocá-la, altere `POSTGRES_PORT` no `.env` da raiz **e** o `DATABASE_URL` em `apps/api/.env`, mantendo os dois em sincronia.
+O `docker compose` só sobe se `POSTGRES_PASSWORD` estiver definido no `.env`: não existe senha padrão no código. O PostgreSQL fica em `localhost:5433`. A porta 5433 evita conflito com outro Postgres que já use a 5432 no host. Para trocá-la, altere `POSTGRES_PORT` no `.env` da raiz **e** o `DATABASE_URL` em `apps/api/.env`, mantendo os dois em sincronia.
 
 > `docker compose down` (ou `npm run db:down`) para o container, mas preserva os dados no volume `postgres-data`. **Não** use `down -v`, a menos que queira apagar o banco.
 
@@ -63,7 +72,7 @@ O PostgreSQL fica em `localhost:5433`. A porta 5433 evita conflito com outro Pos
 
 ```bash
 cd apps/api
-cp .env.example .env
+cp .env.example .env        # use no DATABASE_URL a mesma senha do .env da raiz
 npm install
 npx prisma migrate status   # confirma a conexão com o banco
 npx prisma generate         # gera o Prisma Client em generated/prisma
@@ -127,6 +136,19 @@ Toda mudança relevante passa por uma *change* do [OpenSpec](https://github.com/
 O bootstrap do monorepo foi a primeira change: [`2026-12-19-bootstrap-monorepo`](openspec/changes/archive/2026-12-19-bootstrap-monorepo/).
 
 Decisões de arquitetura duradouras ficam em [`docs/adr/`](docs/adr/).
+
+## Segurança
+
+- **Nenhum segredo versionado.** Os arquivos `.env` estão no `.gitignore`. O repositório só tem os `.env.example`, com valores de exemplo (`troque-esta-senha`).
+- **Varredura de segredos no CI.** O workflow [`secret-scan`](.github/workflows/secret-scan.yml) roda o [gitleaks](https://github.com/gitleaks/gitleaks) no histórico completo a cada push e a cada pull request, e falha se encontrar uma credencial.
+- **Proteção no GitHub.** O *secret scanning* e o *push protection* estão ativos: um push com uma chave conhecida é bloqueado antes de chegar ao repositório.
+- **Verificação local** antes de abrir um PR:
+
+  ```bash
+  docker run --rm -v "$PWD":/repo zricethezav/gitleaks:latest git /repo --redact -v
+  ```
+
+Se uma credencial vazar, revogue-a no provedor **primeiro**. Apagá-la do histórico do Git não basta, porque ela já pode ter sido copiada.
 
 ## Assistentes de IA
 
