@@ -1,6 +1,6 @@
 import { defineConfig } from 'vitest/config';
 
-// Prova técnica tenancy-rls-spike (openspec/changes/tenancy-rls-spike).
+// Prova técnica tenancy-rls-spike (openspec/changes/archive/2026-12-23-tenancy-rls-spike).
 // Roda só com `npm run test:spike`: fora de `npm test` e de `npm run test:e2e`.
 export default defineConfig({
   resolve: { tsconfigPaths: true },
