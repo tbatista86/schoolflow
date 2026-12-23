@@ -1,0 +1,59 @@
+// Schema Prisma da prova tenancy-rls-spike (design D2).
+// Só espelha as tabelas criadas por ../setup.sql para obter o cliente tipado.
+// As tabelas, as políticas de RLS e os privilégios vêm do setup.sql, nunca de migrations.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../../../../generated/spike-rls"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// Tabela global (sem school_id e sem RLS).
+model spike_school {
+  id        String              @id @db.Uuid
+  classes   spike_class[]
+}
+
+// Tabela de negócio com RLS.
+model spike_class {
+  id               String                    @id @db.Uuid
+  school_id        String                    @db.Uuid
+  name             String
+  school           spike_school              @relation(fields: [school_id], references: [id])
+  students         spike_student[]
+  students_simple  spike_student_simple_fk[]
+
+  @@unique([school_id, id])
+  @@index([school_id, name])
+}
+
+// Tabela de negócio com RLS e FK composta (school_id, class_id).
+model spike_student {
+  id         String      @id @db.Uuid
+  school_id  String      @db.Uuid
+  class_id   String      @db.Uuid
+  name       String
+  class      spike_class @relation(fields: [school_id, class_id], references: [school_id, id])
+}
+
+// Tabela de negócio com RLS e FK simples: só demonstra a lacuna que a FK composta fecha (AC-12).
+model spike_student_simple_fk {
+  id         String      @id @db.Uuid
+  school_id  String      @db.Uuid
+  class_id   String      @db.Uuid
+  name       String
+  class      spike_class @relation(fields: [class_id], references: [id])
+}
+
+// Cópia de spike_class sem RLS: só para o braço A (baseline) do benchmark (D8).
+model spike_class_baseline {
+  id         String @id @db.Uuid
+  school_id  String @db.Uuid
+  name       String
+
+  @@unique([school_id, id])
+  @@index([school_id, name])
+}
