@@ -4,3 +4,6 @@ dist
 .env
 
 /generated/prisma
+
+# Cliente Prisma gerado pela prova tenancy-rls-spike
+/generated/spike-rls
