@@ -1,0 +1,49 @@
+# Tasks
+
+Esta change só tem tarefas documentais e arquiteturais. A implementação acontece em cinco changes independentes, descritas na seção de referência ao fim deste arquivo, que não é rastreada aqui. Esta change é arquivada depois da aprovação arquitetural e da validação documental (design, D16).
+
+## 1. Revisão e aprovação
+
+- [x] 1.1 Revisar `proposal.md`, `design.md` e as nove specs como Tech Lead e registrar a aprovação ou as mudanças pedidas na seção "Histórico de revisões" do `proposal.md`, verificando que `openspec validate delivery-architecture --strict` passa depois das edições
+- [x] 1.2 Confirmar a governança proposta (D16): cinco changes independentes, esta change arquivada após a aprovação, specs como estado-alvo. Verificar que `design.md`, `tasks.md` e a ADR-003 descrevem a mesma divisão e as mesmas dependências — **Evidência (2026-12-24):** aprovação formal do Tech Lead da change e da ADR-003 (Accepted); as cinco changes e as dependências coincidem no design, em tasks e no item 19 da ADR; D16 confirmada e Q13 resolvida no design
+- [x] 1.3 Revisar o rascunho da ADR-003 (`docs/adr/ADR-003-infrastructure-and-delivery.md`, criado como **Proposed** nesta change) contra o design final, incluindo as decisões da revisão corretiva (Caddy compartilhado, identidades de banco, acesso administrativo, registro de releases, Prisma vs. catálogo, compatibilidade, backups, registros operacionais, artefatos), verificando que o status continua `Proposed` e que `git diff --exit-code -- docs/adr/ADR-001-initial-architecture.md docs/adr/ADR-002-multi-tenancy-strategy.md` não mostra diferenças — **Evidência (2026-12-24):** ADR-003 revisada e aceita pelo Tech Lead; a conferência "status continua `Proposed`" foi substituída pela aceitação registrada na task 4.3; `git diff --exit-code` sem diferenças na ADR-001 e na ADR-002
+
+## 2. Pesquisa de hospedagem
+
+- [ ] 2.1 Levantar preços reais de pelo menos três provedores de VPS (2 vCPU/4 GB e 4 vCPU/8 GB) e de dois provedores de armazenamento de objetos com imutabilidade, nos critérios do design ("Hospedagem"), verificando que cada valor tem URL da fonte, data da consulta, moeda e se inclui impostos — **Adiada (2026-12-24)** para a Q1, a resolver antes da `hml-delivery`; não executada
+- [ ] 2.2 Registrar os preços, as fontes e as datas na ADR-003 e substituir, no design, as estimativas não verificadas por referência à ADR, verificando que nenhum preço aparece sem fonte e data, e que fica registrado que preços com mais de 90 dias são revalidados antes da contratação — **Adiada (2026-12-24)** para a Q1, a resolver antes da `hml-delivery`; não executada
+
+## 3. Decisões bloqueantes e pré-requisitos
+
+- [x] 3.1 Conferir que cada decisão pendente (Q1 a Q21 do design e a tabela "Pending" da ADR-003) indica a change que ela bloqueia e o momento de resolução, e que nenhuma decisão é exigida antes da change que a produz, verificando a tabela item a item — **Evidência (2026-12-24):** Q1 a Q21 presentes no design, cada uma com momento de resolução; as pendentes estão na tabela "Pending" da ADR-003 (Q9 em "Values requiring validation", Q13 resolvida, Q19 e Q20 decididas); nenhuma é exigida antes da change que a produz
+- [x] 3.2 Conferir os pré-requisitos de cada change de implementação registrados no `proposal.md` (decisões e changes anteriores), verificando que coincidem com a seção de referência deste arquivo, com o grafo do design e com a tabela "Pending" da ADR-003 — **Evidência (2026-12-24):** conferência por script das perguntas de cada change no proposal, na seção do design, no grafo e na tabela de referência: os quatro conjuntos coincidem; Q12 (não bloqueante) incluída no proposal e no grafo, Q9 e Q10 no grafo da `observability-and-recovery`, Q4 e Q19 no grafo da `container-images`
+- [x] 3.3 Reconferir, imediatamente antes do arquivamento, a integração da branch `chore/tenancy-rls-spike` na `main` por evidência de histórico e diff (`git merge-base --is-ancestor`, `git log main..chore/tenancy-rls-spike`, `git cherry main chore/tenancy-rls-spike`, `git diff --stat main...chore/tenancy-rls-spike` e `git ls-tree main docs/adr/`), **sem integrar nem alterar branches**, e atualizar o registro do `proposal.md` (em 2026-12-24: integrada pelo PR #1, merge commit `8b10166`; ADR-002 Accepted na `main`), verificando que esta change só segue para a `main` depois da branch, ou junto com ela
+
+## 4. Validação documental e decisão
+
+- [x] 4.1 Conferir a rastreabilidade: cada requisito das nove specs aparece na matriz de cobertura do design com uma change responsável, e cada change de implementação lista as specs que atende, verificando por script que a matriz tem exatamente uma linha por requisito (117 requisitos e 235 cenários depois da Rev. 4.3, a recontar depois de qualquer edição), que nenhuma linha cita requisito inexistente e que o grafo de dependências não tem ciclo
+- [x] 4.2 Executar `openspec validate delivery-architecture --strict` e `git status --short`, verificando que a validação passa sem avisos e que, desconsiderando o `CLAUDE.md` (fora do escopo desta change, não versionado por ela e não ignorado), só existem alterações em `openspec/changes/delivery-architecture/` e em `docs/adr/ADR-003-infrastructure-and-delivery.md` — **Evidência (2026-12-24):** `openspec validate delivery-architecture --strict` válido, sem avisos; `git status --short` mostra só `CLAUDE.md` (desconsiderado), a ADR-003 e `openspec/changes/delivery-architecture/`; nenhum arquivo rastreado alterado
+- [x] 4.3 Registrar na ADR-003 a decisão explícita do Tech Lead (Accepted, ou continua Proposed com as pendências listadas), verificando que o histórico de decisão tem data e autor e que nenhuma decisão aparece como aceita sem esse registro
+
+## Referência: changes de implementação (não rastreadas nesta change)
+
+Cada change abaixo é criada depois do arquivamento desta, com `openspec new change`, e declara no seu `proposal.md` os requisitos que implementa. Objetivo, escopo e critérios de conclusão ficam **só** no `design.md` ("Changes de implementação"), para não divergirem. A matriz de cobertura do design atribui cada um dos 117 requisitos a uma change.
+
+| Change | Dependências | Destaques da revisão corretiva |
+|---|---|---|
+| `ci-foundation` | Branch `chore/tenancy-rls-spike` integrada à `main` (atendido: PR #1, merge commit `8b10166`); arquivamento desta change; Q12 (não bloqueante) | Política de vulnerabilidades e arquivo de exceções compartilhados (parte do `npm audit`) |
+| `container-images` | `ci-foundation`; `api-foundation`; `database-foundation` (bootstrap de papéis, extrator de catálogo); Q4, Q19 | Recusa de tag existente; escrita de pacotes só pelo workflow de release; verificação de consistência tags x manifestos; confirmação da Q19 e risco residual documentado; hash do manifesto; catálogo esperado no manifesto; attestation; varredura sob a política única; retenção objetiva com alvos de rollback; publicação só acorda o controlador; **edge:** allow-list dos digests aprovados da imagem do Caddy (por PR revisado), `Caddyfile` publicado como artefato vinculado ao commit da `main`, com attestation verificável e `caddy validate` no build (sem *reload*) |
+| `hml-delivery` | `container-images`; `api-foundation`; `database-foundation` (questão 10 e comportamentos do Prisma demonstrados); Q1, Q3, Q5, Q10, Q11, Q15, Q17, Q18; host contratado | Edge compartilhado com deploy próprio; contas `deploy` e administrativas; contas Unix por alvo (`deploy-hml`, `deploy-prod`, `deploy-edge`) com chaves em local do root, `sudo` com argumento fixo e conferência do `SUDO_UID`; wrapper root com validação estrita; **edge:** verificação da attestation do `Caddyfile` no runner, validação do manifesto do edge no wrapper (digest na allow-list, hash do `Caddyfile`, commit) e `caddy validate` antes do *reload*, mantendo a configuração em execução se falhar; firewall IPv4/IPv6; controlador serializado, chave determinística, deduplicação, ordem por ancestralidade, aperto de mão, trava, diário, estados, estado desconhecido e reconciliação; verificação de attestation; preflight Prisma + catálogo com shadow efêmero; checagem N-1 isolada e sob demanda; registros persistentes; política de reinício |
+| `observability-and-recovery` | `hml-delivery`; `database-foundation`; Q6, Q7, Q9, Q10, Q21 | `schoolflow_backup`; contagens no snapshot; duas cópias da chave com custódios distintos, testes por cópia, verificação trimestral, procedimento de cópia indisponível; retenção ligada aos releases; restore lado a lado; drill com isolamento comportamental |
+| `prod-activation` | `observability-and-recovery`; `hml-delivery`; Q2, Q8, Q14, Q16, Q17, Q21; decisão de ativação | Rota de PROD no edge (edge passa a exigir aprovação); controlador, trava e diário em PROD; promoção só de descendentes; teste de cada cópia da chave antes da ativação; política de reinício revista |
+
+**Obrigações herdadas (changes da ADR-002, sem alteração das dependências existentes):** ver a tabela "Obrigações herdadas por changes já previstas" no `design.md`. Os acréscimos desta revisão são:
+
+- a `database-foundation` entrega os testes de comportamento do Prisma 7.10.1, o bootstrap de papéis com `schoolflow_backup` e o extrator de catálogo;
+- a verificação de isolamento em HML, com a extensão do seed, é entregue pela change que terminar por último entre `first-business-module` e `hml-delivery`. Ela depende também de `identity-and-schools` e `tenant-context`, que são anteriores ao `first-business-module`.
+
+## Workflow follow-up
+
+- Arquivar esta change depois das tasks 1.1 a 4.3 e da aprovação do Tech Lead, para que as nove specs entrem em `openspec/specs/` como estado-alvo.
+- Conferir depois do arquivamento que as nove specs existem em `openspec/specs/` com o Purpose preenchido.
+- Criar as changes de implementação na ordem do grafo do design, cada uma com `openspec new change`, só depois das decisões que as bloqueiam.
