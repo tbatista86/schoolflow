@@ -2,14 +2,14 @@
 
 ## 1. Runtime e instalação reproduzível
 
-- [ ] 1.1 Criar `.nvmrc` na raiz com `24.21.0` (D2); verificar `node -v` local igual ao arquivo e `npx --yes semver@<exata> -r ">=20.19" 24.21.0` com saída 0.
-- [ ] 1.2 Confirmar que `npm ci` passa em `apps/api` e `apps/web` sem alterar lockfiles; verificar com `git status` limpo após o comando.
+- [x] 1.1 Criar `.nvmrc` na raiz com `24.21.0` (D2); verificar `node -v` local igual ao arquivo e `npx --yes semver@<exata> -r ">=20.19" 24.21.0` com saída 0.
+- [x] 1.2 Confirmar que `npm ci` passa em `apps/api` e `apps/web` sem alterar lockfiles; verificar com `git status` limpo após o comando.
 
 ## 2. Gates da API
 
-- [ ] 2.1 Adicionar `format:check` (`prettier --check` com os globs do `format`) e corrigir arquivos divergentes; verificar `npm run format:check` com saída 0.
-- [ ] 2.2 Criar `tsconfig.typecheck.json` (inclui `src/**` e `test/**`, exclui `test/spike/**`, `generated`, `dist`) e o script `typecheck` (D3); verificar: saída 0 sem o diretório `generated/`; falha ao inserir erro de tipo em `src/` e em `test/app.e2e-spec.ts`; nenhum erro reportado de `test/spike`.
-- [ ] 2.3 Confirmar `lint`, `test`, `test:e2e` e `build` passando a partir de um clone limpo (`npm ci` + scripts), sem `prisma generate`; registrar os resultados no PR.
+- [x] 2.1 Adicionar `format:check` (`prettier --check` com os globs do `format`) e corrigir arquivos divergentes; verificar `npm run format:check` com saída 0.
+- [x] 2.2 Criar `tsconfig.typecheck.json` (inclui `src/**` e `test/**`, exclui `test/spike/**`, `generated`, `dist`) e o script `typecheck` (D3); verificar: saída 0 sem o diretório `generated/`; falha ao inserir erro de tipo em `src/` e em `test/app.e2e-spec.ts`; nenhum erro reportado de `test/spike`.
+- [x] 2.3 Confirmar `lint`, `test`, `test:e2e` e `build` passando a partir de um clone limpo (`npm ci` + scripts), sem `prisma generate`; registrar os resultados no PR.
 
 ## 3. Gates da web
 

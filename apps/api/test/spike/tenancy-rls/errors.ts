@@ -10,7 +10,9 @@ interface MaybePrismaError {
   name?: string;
   code?: unknown;
   message?: string;
-  meta?: { driverAdapterError?: { cause?: { originalCode?: unknown; kind?: unknown } } };
+  meta?: {
+    driverAdapterError?: { cause?: { originalCode?: unknown; kind?: unknown } };
+  };
 }
 
 export function describeError(error: unknown): ErrorInfo {
@@ -20,13 +22,20 @@ export function describeError(error: unknown): ErrorInfo {
   const sqlState = typeof structured === 'string' ? structured : fromMessage;
   return {
     className: e.name ?? typeof error,
-    prismaCode: typeof e.code === 'string' && e.code.startsWith('P') ? e.code : undefined,
-    sqlState: sqlState ?? (typeof e.code === 'string' && !e.code.startsWith('P') ? e.code : undefined),
+    prismaCode:
+      typeof e.code === 'string' && e.code.startsWith('P') ? e.code : undefined,
+    sqlState:
+      sqlState ??
+      (typeof e.code === 'string' && !e.code.startsWith('P')
+        ? e.code
+        : undefined),
   };
 }
 
 /** Executa e devolve a descrição do erro; falha o teste se não houver erro. */
-export async function captureError(run: () => Promise<unknown>): Promise<ErrorInfo> {
+export async function captureError(
+  run: () => Promise<unknown>,
+): Promise<ErrorInfo> {
   try {
     await run();
   } catch (error) {

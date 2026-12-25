@@ -2,10 +2,30 @@
 // administrativa encerrada e recuperação determinística de setup interrompido por SIGKILL.
 import { fork, type ChildProcess } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { afterAll, afterEach, beforeAll, describe, expect, inject, it } from 'vitest';
-import { runSetup, runTeardown, type PauseInfo, type PausePoint } from './admin.js';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  inject,
+  it,
+} from 'vitest';
+import {
+  runSetup,
+  runTeardown,
+  type PauseInfo,
+  type PausePoint,
+} from './admin.js';
 import { adminQuery, restoreSpikeEnvironment } from './harness.js';
-import { ADMIN_APP_NAME, APP_ROLE, LOCK_KEY, MARKER, OWNER_ROLE, TARGET_DB } from './safety.js';
+import {
+  ADMIN_APP_NAME,
+  APP_ROLE,
+  LOCK_KEY,
+  MARKER,
+  OWNER_ROLE,
+  TARGET_DB,
+} from './safety.js';
 
 const CHILD = fileURLToPath(new URL('./child-setup.ts', import.meta.url));
 const HOOK = new URL('./ts-resolve-hook.mjs', import.meta.url).href;
@@ -24,7 +44,9 @@ async function roles(): Promise<RoleRow[]> {
   );
 }
 
-async function database(): Promise<{ owner: string; comment: string | null } | undefined> {
+async function database(): Promise<
+  { owner: string; comment: string | null } | undefined
+> {
   const rows = await adminQuery<{ owner: string; comment: string | null }>(
     `SELECT pg_get_userbyid(datdba) AS owner, shobj_description(oid, 'pg_database') AS comment
        FROM pg_database WHERE datname = $1`,
@@ -54,7 +76,11 @@ async function insideDb() {
     [],
     TARGET_DB,
   );
-  const tables = await adminQuery<{ relname: string; rls: boolean; force: boolean }>(
+  const tables = await adminQuery<{
+    relname: string;
+    rls: boolean;
+    force: boolean;
+  }>(
     `SELECT relname, relrowsecurity AS rls, relforcerowsecurity AS force
        FROM pg_class WHERE relkind = 'r' AND relnamespace = 'public'::regnamespace ORDER BY relname`,
     [],
@@ -76,7 +102,9 @@ async function expectComplete(runId: string) {
   expect(inside.app).toBe(true);
   expect(inside.fn).toBe(true);
   const business = inside.tables.filter((t) =>
-    ['spike_class', 'spike_student', 'spike_student_simple_fk'].includes(t.relname),
+    ['spike_class', 'spike_student', 'spike_student_simple_fk'].includes(
+      t.relname,
+    ),
   );
   expect(business).toHaveLength(3);
   for (const t of business) expect([t.rls, t.force]).toEqual([true, true]);
@@ -93,7 +121,9 @@ async function expectCheckpoint(point: PausePoint, info: PauseInfo) {
   const owner = r.find((x) => x.rolname === OWNER_ROLE);
   const app = r.find((x) => x.rolname === APP_ROLE);
   // Âncora sempre presente e marcada com o run do filho.
-  expect(owner?.comment?.startsWith(`${MARKER};run=${info.runId};started=`)).toBe(true);
+  expect(
+    owner?.comment?.startsWith(`${MARKER};run=${info.runId};started=`),
+  ).toBe(true);
   // Um papel da prova nunca existe sem marcador.
   for (const role of r) expect(role.comment?.startsWith(MARKER)).toBe(true);
 
@@ -108,7 +138,10 @@ async function expectCheckpoint(point: PausePoint, info: PauseInfo) {
     expect((await insideDb()).app).toBe(false);
   }
   if (point === 'P4' || point === 'P5') {
-    expect(db).toEqual({ owner: OWNER_ROLE, comment: `${MARKER};run=${info.runId}` });
+    expect(db).toEqual({
+      owner: OWNER_ROLE,
+      comment: `${MARKER};run=${info.runId}`,
+    });
     expect(app?.comment).toBe(`${MARKER};run=${info.runId}`);
   }
   if (point === 'P4') expect((await insideDb()).app).toBe(false);
@@ -116,9 +149,10 @@ async function expectCheckpoint(point: PausePoint, info: PauseInfo) {
     const inside = await insideDb();
     expect(inside.app).toBe(true);
     expect(inside.fn).toBe(true);
-    const sessions = await adminQuery(`SELECT 1 FROM pg_stat_activity WHERE usename = $1`, [
-      OWNER_ROLE,
-    ]);
+    const sessions = await adminQuery(
+      `SELECT 1 FROM pg_stat_activity WHERE usename = $1`,
+      [OWNER_ROLE],
+    );
     expect(sessions).toHaveLength(0);
   }
   expect(await lockHolders()).toEqual([info.adminPid]);
@@ -128,7 +162,10 @@ function withTimeout<T>(promise: Promise<T>, what: string): Promise<T> {
   return Promise.race([
     promise,
     new Promise<T>((_, reject) =>
-      setTimeout(() => reject(new Error(`timeout (${WAIT_MS} ms): ${what}`)), WAIT_MS),
+      setTimeout(
+        () => reject(new Error(`timeout (${WAIT_MS} ms): ${what}`)),
+        WAIT_MS,
+      ),
     ),
   ]);
 }
@@ -144,9 +181,10 @@ async function waitUntil(check: () => Promise<boolean>, what: string) {
 
 describe('AC-20 (c) a (e) ciclo de vida do setup', () => {
   it('(e) a conexão administrativa está fechada quando os testes rodam', async () => {
-    const rows = await adminQuery(`SELECT 1 FROM pg_stat_activity WHERE application_name = $1`, [
-      ADMIN_APP_NAME,
-    ]);
+    const rows = await adminQuery(
+      `SELECT 1 FROM pg_stat_activity WHERE application_name = $1`,
+      [ADMIN_APP_NAME],
+    );
     expect(rows).toHaveLength(0);
     expect(await lockHolders()).toEqual([]);
   });
@@ -184,9 +222,15 @@ describe('AC-20 (c) a (e) ciclo de vida do setup', () => {
 
     it('setup duas vezes termina no mesmo estado completo', async () => {
       const db = inject('spikeDb');
-      const first = await runSetup({ ownerPassword: db.ownerPassword, appPassword: db.appPassword });
+      const first = await runSetup({
+        ownerPassword: db.ownerPassword,
+        appPassword: db.appPassword,
+      });
       await expectComplete(first.runId);
-      const second = await runSetup({ ownerPassword: db.ownerPassword, appPassword: db.appPassword });
+      const second = await runSetup({
+        ownerPassword: db.ownerPassword,
+        appPassword: db.appPassword,
+      });
       expect(second.recovery.previousRun).toBe(first.runId);
       await expectComplete(second.runId);
     });
@@ -195,7 +239,11 @@ describe('AC-20 (c) a (e) ciclo de vida do setup', () => {
       await runTeardown();
       await expectEmpty();
       const again = await runTeardown();
-      expect(again.removed).toEqual({ database: false, app: false, owner: false });
+      expect(again.removed).toEqual({
+        database: false,
+        app: false,
+        owner: false,
+      });
       await expectEmpty();
     });
   });
@@ -210,7 +258,8 @@ describe('AC-21 recuperação determinística de setup interrompido', () => {
   });
 
   afterEach(async (ctx) => {
-    if (child && child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
+    if (child && child.exitCode === null && child.signalCode === null)
+      child.kill('SIGKILL');
     child = undefined;
     if (ctx.task.result?.state === 'fail') console.error(childOutput);
     await restoreSpikeEnvironment();
@@ -233,7 +282,9 @@ describe('AC-21 recuperação determinística de setup interrompido', () => {
     const info = await withTimeout(
       new Promise<PauseInfo>((resolve, reject) => {
         proc.once('message', (m) => resolve(m as PauseInfo));
-        proc.once('exit', (code) => reject(new Error(`filho saiu antes de ${point} (code ${code})`)));
+        proc.once('exit', (code) =>
+          reject(new Error(`filho saiu antes de ${point} (code ${code})`)),
+        );
       }),
       `sinal do filho em ${point}`,
     );
@@ -246,13 +297,19 @@ describe('AC-21 recuperação determinística de setup interrompido', () => {
     proc.kill('SIGKILL');
     expect(await withTimeout(exited, 'exit do filho')).toBe('SIGKILL');
     await waitUntil(async () => {
-      const s = await adminQuery(`SELECT 1 FROM pg_stat_activity WHERE pid = $1`, [info.adminPid]);
+      const s = await adminQuery(
+        `SELECT 1 FROM pg_stat_activity WHERE pid = $1`,
+        [info.adminPid],
+      );
       return s.length === 0 && (await lockHolders()).length === 0;
     }, 'sessão administrativa do filho encerrada');
 
     // (d) o setup seguinte recupera o run do filho e termina completo com um run novo.
     const db = inject('spikeDb');
-    const next = await runSetup({ ownerPassword: db.ownerPassword, appPassword: db.appPassword });
+    const next = await runSetup({
+      ownerPassword: db.ownerPassword,
+      appPassword: db.appPassword,
+    });
     expect(next.recovery.previousRun).toBe(info.runId);
     expect(next.runId).not.toBe(info.runId);
     await expectComplete(next.runId);

@@ -54,15 +54,18 @@ export async function detectUnisolatedTables(
   for (const t of rows) {
     if (exempt.has(t.name)) continue;
     const table = `${t.schema}.${t.name}`;
-    if (!t.has_school_id) violations.push({ table, reason: 'missing_school_id' });
-    else if (!t.school_id_not_null) violations.push({ table, reason: 'school_id_nullable' });
+    if (!t.has_school_id)
+      violations.push({ table, reason: 'missing_school_id' });
+    else if (!t.school_id_not_null)
+      violations.push({ table, reason: 'school_id_nullable' });
     if (!t.rls) violations.push({ table, reason: 'rls_disabled' });
     if (!t.force) violations.push({ table, reason: 'rls_not_forced' });
   }
 
   const present = new Set(rows.map((t) => t.name));
   for (const name of exempt) {
-    if (!present.has(name)) violations.push({ table: name, reason: 'listed_but_missing' });
+    if (!present.has(name))
+      violations.push({ table: name, reason: 'listed_but_missing' });
   }
   return violations;
 }

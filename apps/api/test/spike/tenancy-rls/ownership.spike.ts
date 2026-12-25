@@ -13,7 +13,11 @@ async function snapshot() {
        FROM pg_roles WHERE rolname = ANY($1) ORDER BY rolname`,
     [[OWNER_ROLE, APP_ROLE, FOREIGN_ROLE]],
   );
-  const dbs = await adminQuery<{ datname: string; owner: string; comment: string | null }>(
+  const dbs = await adminQuery<{
+    datname: string;
+    owner: string;
+    comment: string | null;
+  }>(
     `SELECT datname, pg_get_userbyid(datdba) AS owner, shobj_description(oid, 'pg_database') AS comment
        FROM pg_database WHERE datname = $1`,
     [TARGET_DB],
@@ -78,7 +82,9 @@ describe('AC-20 (b) regra de propriedade', () => {
 
   it('banco sem comentário cujo dono é a âncora marcada: pertence à prova e é removido', async () => {
     await adminQuery(`CREATE ROLE ${OWNER_ROLE} NOLOGIN`);
-    await adminQuery(`COMMENT ON ROLE ${OWNER_ROLE} IS 'schoolflow:tenancy-rls-spike;run=fixture;started=fixture'`);
+    await adminQuery(
+      `COMMENT ON ROLE ${OWNER_ROLE} IS 'schoolflow:tenancy-rls-spike;run=fixture;started=fixture'`,
+    );
     await adminQuery(`CREATE DATABASE ${TARGET_DB} OWNER ${OWNER_ROLE}`);
     const report = await runTeardown();
     expect(report.removed).toEqual({ database: true, app: false, owner: true });

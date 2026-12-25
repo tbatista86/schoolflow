@@ -18,7 +18,12 @@ export const EXPECTED_PORT = 5433;
 export const ADMIN_APP_NAME = 'tenancy-rls-spike-admin';
 
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
-const PROTECTED_DBS = new Set(['postgres', 'template0', 'template1', 'schoolflow']);
+const PROTECTED_DBS = new Set([
+  'postgres',
+  'template0',
+  'template1',
+  'schoolflow',
+]);
 
 export type SafetyCode =
   | 'MISSING_ADMIN_URL'
@@ -59,16 +64,28 @@ export function assertSafeTarget(
   ctx: { adminDb: string; appDb?: string },
 ): void {
   if (PROTECTED_DBS.has(target)) {
-    throw new SpikeSafetyError('TARGET_PROTECTED', `alvo "${target}" é protegido`);
+    throw new SpikeSafetyError(
+      'TARGET_PROTECTED',
+      `alvo "${target}" é protegido`,
+    );
   }
   if (target === ctx.adminDb) {
-    throw new SpikeSafetyError('TARGET_EQUALS_ADMIN_DB', 'alvo igual ao banco administrativo');
+    throw new SpikeSafetyError(
+      'TARGET_EQUALS_ADMIN_DB',
+      'alvo igual ao banco administrativo',
+    );
   }
   if (target !== TARGET_DB) {
-    throw new SpikeSafetyError('TARGET_NOT_CONSTANT', `alvo "${target}" difere de "${TARGET_DB}"`);
+    throw new SpikeSafetyError(
+      'TARGET_NOT_CONSTANT',
+      `alvo "${target}" difere de "${TARGET_DB}"`,
+    );
   }
   if (ctx.appDb !== undefined && target === ctx.appDb) {
-    throw new SpikeSafetyError('TARGET_EQUALS_APP_DB', 'alvo igual ao banco de DATABASE_URL');
+    throw new SpikeSafetyError(
+      'TARGET_EQUALS_APP_DB',
+      'alvo igual ao banco de DATABASE_URL',
+    );
   }
 }
 
@@ -76,24 +93,38 @@ export function assertSafeTarget(
  * Lê SOMENTE SPIKE_ADMIN_DATABASE_URL (sem fallback para DATABASE_URL) e valida
  * host local, porta 5433 explícita, banco administrativo "postgres" e banco-alvo.
  */
-export function validateAdminEnv(env: Record<string, string | undefined>): AdminParams {
+export function validateAdminEnv(
+  env: Record<string, string | undefined>,
+): AdminParams {
   const raw = env.SPIKE_ADMIN_DATABASE_URL;
   if (raw === undefined || raw.trim() === '') {
-    throw new SpikeSafetyError('MISSING_ADMIN_URL', 'defina SPIKE_ADMIN_DATABASE_URL no .env local');
+    throw new SpikeSafetyError(
+      'MISSING_ADMIN_URL',
+      'defina SPIKE_ADMIN_DATABASE_URL no .env local',
+    );
   }
 
   let url: URL;
   try {
     url = new URL(raw);
   } catch {
-    throw new SpikeSafetyError('INVALID_ADMIN_URL', 'SPIKE_ADMIN_DATABASE_URL não é uma URL');
+    throw new SpikeSafetyError(
+      'INVALID_ADMIN_URL',
+      'SPIKE_ADMIN_DATABASE_URL não é uma URL',
+    );
   }
   if (url.protocol !== 'postgresql:' && url.protocol !== 'postgres:') {
-    throw new SpikeSafetyError('INVALID_ADMIN_URL', `protocolo "${url.protocol}" não suportado`);
+    throw new SpikeSafetyError(
+      'INVALID_ADMIN_URL',
+      `protocolo "${url.protocol}" não suportado`,
+    );
   }
 
   if (!LOCAL_HOSTS.has(url.hostname)) {
-    throw new SpikeSafetyError('NON_LOCAL_HOST', `host "${url.hostname}" não é local`);
+    throw new SpikeSafetyError(
+      'NON_LOCAL_HOST',
+      `host "${url.hostname}" não é local`,
+    );
   }
   if (url.port !== String(EXPECTED_PORT)) {
     throw new SpikeSafetyError(
@@ -104,7 +135,10 @@ export function validateAdminEnv(env: Record<string, string | undefined>): Admin
 
   const adminDb = databaseOf(url);
   if (adminDb !== 'postgres') {
-    throw new SpikeSafetyError('ADMIN_DB_NOT_POSTGRES', `banco administrativo "${adminDb}"`);
+    throw new SpikeSafetyError(
+      'ADMIN_DB_NOT_POSTGRES',
+      `banco administrativo "${adminDb}"`,
+    );
   }
 
   let appDb: string | undefined;

@@ -8,7 +8,8 @@ import { ownerCount, seedSchools, type SeededSchool } from './fixtures.js';
 import { APP_ROLE } from './safety.js';
 import { signature } from './signature.js';
 
-const D10 = 'limitação conhecida D10: a GUC app.school_id é controlada pela aplicação';
+const D10 =
+  'limitação conhecida D10: a GUC app.school_id é controlada pela aplicação';
 
 let app: SpikePrisma;
 let ctx: SchoolContext;
@@ -34,13 +35,25 @@ describe('limitação conhecida (D10): AC-18, esperado para passar', () => {
     const r = await ctx.runInSchool(a.id, async () => {
       const tx = ctx.db();
       await tx.$queryRaw`SELECT set_config('app.school_id', ${b.id}, true)`;
-      const rows = await tx.spike_class.findMany({ select: { school_id: true } });
-      await tx.spike_class.create({ data: { id, school_id: b.id, name: 'escrita via GUC trocada' } });
+      const rows = await tx.spike_class.findMany({
+        select: { school_id: true },
+      });
+      await tx.spike_class.create({
+        data: { id, school_id: b.id, name: 'escrita via GUC trocada' },
+      });
       return rows;
     });
-    expect(r.length, `${D10}: deveria ler as linhas de B`).toBe(b.classIds.length);
-    expect(r.every((row) => row.school_id === b.id), D10).toBe(true);
-    expect(await ownerCount('spike_class', b.id, 'id = $1', [id]), `${D10}: deveria ter escrito em B`).toBe(1);
+    expect(r.length, `${D10}: deveria ler as linhas de B`).toBe(
+      b.classIds.length,
+    );
+    expect(
+      r.every((row) => row.school_id === b.id),
+      D10,
+    ).toBe(true);
+    expect(
+      await ownerCount('spike_class', b.id, 'id = $1', [id]),
+      `${D10}: deveria ter escrito em B`,
+    ).toBe(1);
   });
 
   it('(b) set_config(B, false) em nível de sessão persiste na conexão (max: 1) e vaza para a transação seguinte', async () => {
@@ -53,8 +66,14 @@ describe('limitação conhecida (D10): AC-18, esperado para passar', () => {
         rows: await tx.spike_class.findMany({ select: { school_id: true } }),
       }));
       expect(next.sig.pid, `${D10}: mesma conexão física`).toBe(first!.pid);
-      expect(next.sig.school, `${D10}: a configuração de sessão sobreviveu`).toBe(b.id);
-      expect(next.rows.length, `${D10}: transação sem contexto lê linhas de B`).toBe(b.classIds.length);
+      expect(
+        next.sig.school,
+        `${D10}: a configuração de sessão sobreviveu`,
+      ).toBe(b.id);
+      expect(
+        next.rows.length,
+        `${D10}: transação sem contexto lê linhas de B`,
+      ).toBe(b.classIds.length);
     } finally {
       // Descarta a conexão contaminada.
       await single.close();

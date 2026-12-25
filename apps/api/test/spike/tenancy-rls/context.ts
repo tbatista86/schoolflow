@@ -5,7 +5,10 @@
 // AsyncLocalStorage. db() devolve esse tx e nunca o cliente raiz: sem store, ou com a
 // store já encerrada, lança erro (falha fechada).
 import { AsyncLocalStorage } from 'node:async_hooks';
-import type { Prisma, PrismaClient } from '../../../generated/spike-rls/client.js';
+import type {
+  Prisma,
+  PrismaClient,
+} from '../../../generated/spike-rls/client.js';
 
 export type Tx = Prisma.TransactionClient;
 
@@ -43,7 +46,10 @@ export interface SchoolContextOptions {
 }
 
 export interface SchoolContext {
-  runInSchool<T>(schoolId: string | null | undefined, fn: () => Promise<T>): Promise<T>;
+  runInSchool<T>(
+    schoolId: string | null | undefined,
+    fn: () => Promise<T>,
+  ): Promise<T>;
   db(): Tx;
   /** Só para os testes de vazamento (AC-05): a store corrente, sem validar. */
   currentStore(): Readonly<Store> | undefined;
@@ -51,17 +57,28 @@ export interface SchoolContext {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-function assertSchoolId(schoolId: string | null | undefined): asserts schoolId is string {
+function assertSchoolId(
+  schoolId: string | null | undefined,
+): asserts schoolId is string {
   if (schoolId === undefined || schoolId === null || schoolId === '') {
-    throw new SchoolContextError('MISSING_SCHOOL', 'runInSchool exige o id da escola');
+    throw new SchoolContextError(
+      'MISSING_SCHOOL',
+      'runInSchool exige o id da escola',
+    );
   }
   if (!UUID.test(schoolId)) {
-    throw new SchoolContextError('INVALID_SCHOOL', 'id da escola não é um uuid');
+    throw new SchoolContextError(
+      'INVALID_SCHOOL',
+      'id da escola não é um uuid',
+    );
   }
 }
 
 /** Cria um par runInSchool/db() ligado a um cliente Prisma raiz. */
-export function createSchoolContext(root: PrismaClient, options: SchoolContextOptions = {}): SchoolContext {
+export function createSchoolContext(
+  root: PrismaClient,
+  options: SchoolContextOptions = {},
+): SchoolContext {
   const als = new AsyncLocalStorage<Store>();
   const { timeout = 10_000, maxWait = 5_000 } = options;
 
@@ -73,7 +90,10 @@ export function createSchoolContext(root: PrismaClient, options: SchoolContextOp
       const current = als.getStore();
       if (current && !current.closed) {
         if (current.schoolId !== schoolId) {
-          throw new SchoolContextError('SCHOOL_SWITCH', 'troca de escola dentro de uma transação');
+          throw new SchoolContextError(
+            'SCHOOL_SWITCH',
+            'troca de escola dentro de uma transação',
+          );
         }
         // Mesma escola: junta-se à transação externa (D6), sem savepoint. Se o trecho
         // interno falhar, a transação inteira é desfeita, mesmo que o chamador externo
@@ -89,7 +109,12 @@ export function createSchoolContext(root: PrismaClient, options: SchoolContextOp
       return root.$transaction(
         async (tx) => {
           await tx.$queryRaw`SELECT set_config('app.school_id', ${schoolId}, true)`;
-          const store: Store = { tx, schoolId, closed: false, nestedFailed: false };
+          const store: Store = {
+            tx,
+            schoolId,
+            closed: false,
+            nestedFailed: false,
+          };
           try {
             const result = await als.run(store, fn);
             if (store.nestedFailed) {
@@ -109,8 +134,16 @@ export function createSchoolContext(root: PrismaClient, options: SchoolContextOp
 
     db() {
       const store = als.getStore();
-      if (!store) throw new SchoolContextError('NO_CONTEXT', 'db() chamado sem contexto de escola');
-      if (store.closed) throw new SchoolContextError('CONTEXT_CLOSED', 'db() chamado após o fim da transação');
+      if (!store)
+        throw new SchoolContextError(
+          'NO_CONTEXT',
+          'db() chamado sem contexto de escola',
+        );
+      if (store.closed)
+        throw new SchoolContextError(
+          'CONTEXT_CLOSED',
+          'db() chamado após o fim da transação',
+        );
       return store.tx;
     },
 

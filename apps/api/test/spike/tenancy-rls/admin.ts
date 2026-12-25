@@ -66,7 +66,9 @@ function quoteLiteral(value: string): string {
 function assertPassword(password: string): void {
   // As senhas entram em DDL (CREATE ROLE ... PASSWORD), que não aceita parâmetros.
   if (!PASSWORD_RE.test(password)) {
-    throw new Error('[tenancy-rls-spike] senha de papel da prova deve ser hex aleatório');
+    throw new Error(
+      '[tenancy-rls-spike] senha de papel da prova deve ser hex aleatório',
+    );
   }
 }
 
@@ -102,7 +104,9 @@ export async function withAdminSession<T>(
       'SELECT current_database() AS db, pg_backend_pid() AS pid',
     );
     if (rows[0]?.db !== 'postgres') {
-      throw new Error(`[tenancy-rls-spike] sessão administrativa fora de "postgres": ${rows[0]?.db}`);
+      throw new Error(
+        `[tenancy-rls-spike] sessão administrativa fora de "postgres": ${rows[0]?.db}`,
+      );
     }
     const result = await fn(client, rows[0].pid);
     if (sessionError) throw sessionError;
@@ -125,17 +129,23 @@ export async function recover(client: pg.Client): Promise<RecoveryReport> {
     [TARGET_DB],
   );
 
-  const ours = (comment: string | null) => comment !== null && comment.startsWith(MARKER);
+  const ours = (comment: string | null) =>
+    comment !== null && comment.startsWith(MARKER);
   const owner = roles.rows.find((r) => r.rolname === OWNER_ROLE);
   const app = roles.rows.find((r) => r.rolname === APP_ROLE);
   const db = dbs.rows[0];
 
   const foreign: string[] = [];
-  if (owner && !ours(owner.comment)) foreign.push(`papel ${OWNER_ROLE} sem marcador`);
+  if (owner && !ours(owner.comment))
+    foreign.push(`papel ${OWNER_ROLE} sem marcador`);
   if (app && !ours(app.comment)) foreign.push(`papel ${APP_ROLE} sem marcador`);
   if (db) {
-    const ownedByAnchor = db.owner === OWNER_ROLE && owner !== undefined && ours(owner.comment);
-    if (!ownedByAnchor) foreign.push(`banco ${TARGET_DB} com dono ${db.owner} fora da regra de propriedade`);
+    const ownedByAnchor =
+      db.owner === OWNER_ROLE && owner !== undefined && ours(owner.comment);
+    if (!ownedByAnchor)
+      foreign.push(
+        `banco ${TARGET_DB} com dono ${db.owner} fora da regra de propriedade`,
+      );
   }
   if (foreign.length > 0) throw new ForeignObjectError(foreign);
 
@@ -200,7 +210,9 @@ export async function runSetup(options: SetupOptions): Promise<SetupResult> {
       `CREATE ROLE ${OWNER_ROLE} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS NOREPLICATION
          PASSWORD ${quoteLiteral(options.ownerPassword)}`,
     );
-    await client.query(`COMMENT ON ROLE ${OWNER_ROLE} IS ${quoteLiteral(anchorComment)}`);
+    await client.query(
+      `COMMENT ON ROLE ${OWNER_ROLE} IS ${quoteLiteral(anchorComment)}`,
+    );
     await client.query('COMMIT');
     await pause('P1');
 
@@ -219,7 +231,9 @@ export async function runSetup(options: SetupOptions): Promise<SetupResult> {
       `CREATE ROLE ${APP_ROLE} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS NOINHERIT NOREPLICATION
          PASSWORD ${quoteLiteral(options.appPassword)}`,
     );
-    await client.query(`COMMENT ON ROLE ${APP_ROLE} IS ${quoteLiteral(`${MARKER};run=${runId}`)}`);
+    await client.query(
+      `COMMENT ON ROLE ${APP_ROLE} IS ${quoteLiteral(`${MARKER};run=${runId}`)}`,
+    );
     await client.query('COMMIT');
     await pause('P4');
 

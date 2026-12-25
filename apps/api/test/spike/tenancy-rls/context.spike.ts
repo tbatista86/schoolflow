@@ -27,14 +27,22 @@ afterAll(async () => {
 describe('AC-01 driver adapter real', () => {
   it('cliente instanciado com PrismaPg 7.10.1, Prisma 7.10.1, conectado ao PostgreSQL 17 do compose', async () => {
     const pkg = JSON.parse(
-      readFileSync(new URL('../../../node_modules/@prisma/adapter-pg/package.json', import.meta.url), 'utf8'),
+      readFileSync(
+        new URL(
+          '../../../node_modules/@prisma/adapter-pg/package.json',
+          import.meta.url,
+        ),
+        'utf8',
+      ),
     ) as { version: string };
     expect(pkg.version).toBe('7.10.1');
     expect(Prisma.prismaVersion.client).toBe('7.10.1');
     expect(app.adapter).toBeInstanceOf(PrismaPg);
     expect(app.adapter.adapterName).toBe('@prisma/adapter-pg');
 
-    const [row] = await app.prisma.$queryRaw<Array<{ version: string; user: string }>>`
+    const [row] = await app.prisma.$queryRaw<
+      Array<{ version: string; user: string }>
+    >`
       SELECT version() AS version, current_user AS user`;
     expect(row!.version).toMatch(/^PostgreSQL 17\./);
     expect(row!.user).toBe(APP_ROLE);
@@ -48,7 +56,9 @@ describe('AC-02 set_config em transação interativa', () => {
     const [a, b] = schools as [SeededSchool, SeededSchool];
     const result = await ctx.runInSchool(a.id, async () => {
       const first = await signature(ctx.db());
-      const rows = await ctx.db().spike_class.findMany({ select: { id: true, school_id: true } });
+      const rows = await ctx
+        .db()
+        .spike_class.findMany({ select: { id: true, school_id: true } });
       const count = await ctx.db().spike_class.count();
       const second = await signature(ctx.db());
       return { first, second, rows, count };
@@ -70,15 +80,24 @@ describe('AC-03 mesmo cliente transacional', () => {
     try {
       const result = await ctx.runInSchool(a.id, async () => {
         const sigs: Signature[] = [await signature(ctx.db())];
-        await ctx.db().spike_class.create({ data: { id: newId, school_id: a.id, name: 'nova' } });
+        await ctx.db().spike_class.create({
+          data: { id: newId, school_id: a.id, name: 'nova' },
+        });
         sigs.push(await signature(ctx.db()));
-        const seenInside = await ctx.db().spike_class.findUnique({ where: { id: newId } });
+        const seenInside = await ctx
+          .db()
+          .spike_class.findUnique({ where: { id: newId } });
         sigs.push(await signature(ctx.db()));
 
         // Outra conexão, no contexto de A, ainda não enxerga a linha: não foi commitada.
         await outside.query('BEGIN');
-        await outside.query(`SELECT set_config('app.school_id', $1, true)`, [a.id]);
-        const { rowCount } = await outside.query('SELECT 1 FROM spike_class WHERE id = $1', [newId]);
+        await outside.query(`SELECT set_config('app.school_id', $1, true)`, [
+          a.id,
+        ]);
+        const { rowCount } = await outside.query(
+          'SELECT 1 FROM spike_class WHERE id = $1',
+          [newId],
+        );
         await outside.query('COMMIT');
         return { sigs, seenInside, seenOutside: rowCount };
       });
