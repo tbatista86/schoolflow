@@ -9,9 +9,11 @@ import { signature } from './signature.js';
 
 // Repositório de teste: recebe o cliente por parâmetro em cada operação.
 const classRepo = {
-  list: (tx: Tx) => tx.spike_class.findMany({ select: { id: true, school_id: true } }),
+  list: (tx: Tx) =>
+    tx.spike_class.findMany({ select: { id: true, school_id: true } }),
   count: (tx: Tx) => tx.spike_class.count(),
-  create: (tx: Tx, data: { id: string; school_id: string; name: string }) => tx.spike_class.create({ data }),
+  create: (tx: Tx, data: { id: string; school_id: string; name: string }) =>
+    tx.spike_class.create({ data }),
   find: (tx: Tx, id: string) => tx.spike_class.findUnique({ where: { id } }),
 };
 
@@ -45,7 +47,9 @@ describe('variante tx explícito: cenários de AC-02', () => {
 
   it('id ausente ou inválido falha antes de qualquer query', async () => {
     for (const bad of [undefined, '', 'nao-uuid']) {
-      await expect(withSchoolTx(app.prisma, bad, async () => 1)).rejects.toBeInstanceOf(SchoolContextError);
+      await expect(
+        withSchoolTx(app.prisma, bad, async () => 1),
+      ).rejects.toBeInstanceOf(SchoolContextError);
     }
   });
 });
@@ -63,8 +67,13 @@ describe('variante tx explícito: cenários de AC-03', () => {
         const seen = await classRepo.find(tx, id);
         sigs.push(await signature(tx));
         await outside.query('BEGIN');
-        await outside.query(`SELECT set_config('app.school_id', $1, true)`, [a.id]);
-        const { rowCount } = await outside.query('SELECT 1 FROM spike_class WHERE id = $1', [id]);
+        await outside.query(`SELECT set_config('app.school_id', $1, true)`, [
+          a.id,
+        ]);
+        const { rowCount } = await outside.query(
+          'SELECT 1 FROM spike_class WHERE id = $1',
+          [id],
+        );
         await outside.query('COMMIT');
         return { sigs, seen, seenOutside: rowCount };
       });

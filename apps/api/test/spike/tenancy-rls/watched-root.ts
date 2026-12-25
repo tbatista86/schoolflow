@@ -24,9 +24,12 @@ export function watchRoot(root: PrismaClient): WatchedRoot {
   const client = new Proxy(root, {
     get(target, property, receiver) {
       // Símbolos (inspeção, coerção) não são acesso a dados.
-      if (typeof property === 'symbol') return Reflect.get(target, property, receiver);
+      if (typeof property === 'symbol')
+        return Reflect.get(target, property, receiver);
       if (ALLOWED.has(property)) {
-        const value = Reflect.get(target, property, target) as (...args: unknown[]) => unknown;
+        const value = Reflect.get(target, property, target) as (
+          ...args: unknown[]
+        ) => unknown;
         return value.bind(target);
       }
       hits.push(property);

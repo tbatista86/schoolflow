@@ -11,11 +11,9 @@ export function adminParams() {
 }
 
 /** Executa uma consulta numa conexão administrativa curta (observador). */
-export async function adminQuery<T extends pg.QueryResultRow = pg.QueryResultRow>(
-  sql: string,
-  values?: unknown[],
-  database?: string,
-): Promise<T[]> {
+export async function adminQuery<
+  T extends pg.QueryResultRow = pg.QueryResultRow,
+>(sql: string, values?: unknown[], database?: string): Promise<T[]> {
   const p = adminParams();
   const client = new pg.Client({
     host: p.host,
@@ -40,5 +38,8 @@ export async function adminQuery<T extends pg.QueryResultRow = pg.QueryResultRow
  */
 export async function restoreSpikeEnvironment(): Promise<void> {
   const db = inject('spikeDb');
-  await runSetup({ ownerPassword: db.ownerPassword, appPassword: db.appPassword });
+  await runSetup({
+    ownerPassword: db.ownerPassword,
+    appPassword: db.appPassword,
+  });
 }

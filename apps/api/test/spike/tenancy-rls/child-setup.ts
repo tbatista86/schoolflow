@@ -7,7 +7,11 @@ import { runSetup, type PausePoint } from './admin.js';
 
 const POINTS: readonly string[] = ['P1', 'P2', 'P4', 'P5'];
 const point = process.argv[2];
-if (point === undefined || !POINTS.includes(point) || typeof process.send !== 'function') {
+if (
+  point === undefined ||
+  !POINTS.includes(point) ||
+  typeof process.send !== 'function'
+) {
   console.error('uso: fork(child-setup.ts, [P1|P2|P4|P5]) com canal IPC');
   process.exit(2);
 }

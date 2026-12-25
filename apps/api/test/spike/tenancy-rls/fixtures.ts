@@ -22,7 +22,10 @@ export async function resetData(): Promise<void> {
 }
 
 /** Limpa os dados e cria `schools` escolas com `classesPerSchool` turmas cada. */
-export async function seedSchools(schools: number, classesPerSchool: number): Promise<SeededSchool[]> {
+export async function seedSchools(
+  schools: number,
+  classesPerSchool: number,
+): Promise<SeededSchool[]> {
   await resetData();
   const client = await ownerClient();
   try {
@@ -30,7 +33,9 @@ export async function seedSchools(schools: number, classesPerSchool: number): Pr
     await client.query('BEGIN');
     for (let s = 0; s < schools; s++) {
       const id = randomUUID();
-      const classIds = Array.from({ length: classesPerSchool }, () => randomUUID());
+      const classIds = Array.from({ length: classesPerSchool }, () =>
+        randomUUID(),
+      );
       await client.query('INSERT INTO spike_school (id) VALUES ($1)', [id]);
       await client.query(`SELECT set_config('app.school_id', $1, true)`, [id]);
       await client.query(
@@ -51,11 +56,18 @@ export async function seedSchools(schools: number, classesPerSchool: number): Pr
 }
 
 /** Conta, como dono e no contexto de `schoolId`, as linhas de uma tabela de negócio. */
-export async function ownerCount(table: string, schoolId: string, where = 'true', values: unknown[] = []): Promise<number> {
+export async function ownerCount(
+  table: string,
+  schoolId: string,
+  where = 'true',
+  values: unknown[] = [],
+): Promise<number> {
   const client = await ownerClient();
   try {
     await client.query('BEGIN');
-    await client.query(`SELECT set_config('app.school_id', $1, true)`, [schoolId]);
+    await client.query(`SELECT set_config('app.school_id', $1, true)`, [
+      schoolId,
+    ]);
     const { rows } = await client.query<{ n: number }>(
       `SELECT count(*)::int AS n FROM ${table} WHERE ${where}`,
       values,

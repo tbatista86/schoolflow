@@ -38,12 +38,18 @@ describe('AC-22 função de contexto', () => {
       [],
       TARGET_DB,
     );
-    expect(grantees.map((g) => g.grantee)).toEqual([APP_ROLE, OWNER_ROLE].sort());
+    expect(grantees.map((g) => g.grantee)).toEqual(
+      [APP_ROLE, OWNER_ROLE].sort(),
+    );
     expect(grantees.map((g) => g.grantee)).not.toContain('PUBLIC');
   });
 
   it('(b2) privilégio efetivo: verdadeiro para spike_app e o dono, falso para todo outro papel não superusuário', async () => {
-    const roles = await adminQuery<{ rolname: string; rolsuper: boolean; can_execute: boolean }>(
+    const roles = await adminQuery<{
+      rolname: string;
+      rolsuper: boolean;
+      can_execute: boolean;
+    }>(
       `SELECT r.rolname, r.rolsuper,
               has_function_privilege(r.oid, 'app.current_school_id()'::regprocedure, 'EXECUTE') AS can_execute
          FROM pg_roles r ORDER BY r.rolname`,
@@ -52,15 +58,28 @@ describe('AC-22 função de contexto', () => {
     );
     const byName = new Map(roles.map((r) => [r.rolname, r]));
     expect(byName.get(APP_ROLE)?.can_execute, 'spike_app executa').toBe(true);
-    expect(byName.get(OWNER_ROLE)?.can_execute, 'o dono executa (proprietário)').toBe(true);
+    expect(
+      byName.get(OWNER_ROLE)?.can_execute,
+      'o dono executa (proprietário)',
+    ).toBe(true);
 
     // Superusuários têm privilégio efetivo por definição, ignorando a ACL: ficam fora da
     // asserção (a aplicação nunca usa superusuário, AC-14) e são só contados.
     const superusers = roles.filter((r) => r.rolsuper);
-    const others = roles.filter((r) => !r.rolsuper && r.rolname !== APP_ROLE && r.rolname !== OWNER_ROLE);
-    const unexpected = others.filter((r) => r.can_execute).map((r) => r.rolname);
-    expect(unexpected, 'nenhum outro papel não superusuário executa a função').toEqual([]);
-    expect(others.some((r) => r.rolname.startsWith('pg_')), 'papéis predefinidos pg_* incluídos').toBe(true);
+    const others = roles.filter(
+      (r) => !r.rolsuper && r.rolname !== APP_ROLE && r.rolname !== OWNER_ROLE,
+    );
+    const unexpected = others
+      .filter((r) => r.can_execute)
+      .map((r) => r.rolname);
+    expect(
+      unexpected,
+      'nenhum outro papel não superusuário executa a função',
+    ).toEqual([]);
+    expect(
+      others.some((r) => r.rolname.startsWith('pg_')),
+      'papéis predefinidos pg_* incluídos',
+    ).toBe(true);
 
     console.info(
       `[AC-22b] papéis verificados: ${roles.length}; não superusuários além do dono e de spike_app: ` +
@@ -80,7 +99,9 @@ describe('AC-22 função de contexto', () => {
       );
       for (const { id } of schools) {
         // O dono está sujeito ao FORCE: define a escola antes de inserir.
-        await client.query(`SELECT set_config('app.school_id', $1, true)`, [id]);
+        await client.query(`SELECT set_config('app.school_id', $1, true)`, [
+          id,
+        ]);
         await client.query(
           `INSERT INTO spike_class (id, school_id, name)
            SELECT gen_random_uuid(), $1, 'turma ' || g FROM generate_series(1, 200) g`,
@@ -88,7 +109,9 @@ describe('AC-22 função de contexto', () => {
         );
       }
       await client.query('ANALYZE spike_class');
-      await client.query(`SELECT set_config('app.school_id', $1, true)`, [schools[0]!.id]);
+      await client.query(`SELECT set_config('app.school_id', $1, true)`, [
+        schools[0]!.id,
+      ]);
       const query = 'EXPLAIN (COSTS OFF) SELECT id, name FROM spike_class';
 
       // Escolha efetiva do planner com as configurações padrão: só registro.
@@ -109,8 +132,12 @@ describe('AC-22 função de contexto', () => {
           `[AC-22] plano VOLATILE com enable_seqscan=off:\n${volatilePlan}`,
       );
 
-      expect(stablePlan).toMatch(/Index Scan|Index Only Scan|Bitmap Index Scan/);
-      const indexCond = stablePlan.split('\n').find((l) => l.includes('Index Cond'));
+      expect(stablePlan).toMatch(
+        /Index Scan|Index Only Scan|Bitmap Index Scan/,
+      );
+      const indexCond = stablePlan
+        .split('\n')
+        .find((l) => l.includes('Index Cond'));
       expect(indexCond).toBeDefined();
       expect(indexCond).toMatch(/school_id/);
       expect(indexCond).toMatch(/current_school_id|current_setting/);
@@ -129,7 +156,9 @@ describe('AC-22 função de contexto', () => {
       );
       expect(empty.rows[0].id).toBeNull();
       await expect(
-        client.query(`SELECT set_config('app.school_id', 'nao-uuid', true), app.current_school_id()`),
+        client.query(
+          `SELECT set_config('app.school_id', 'nao-uuid', true), app.current_school_id()`,
+        ),
       ).rejects.toMatchObject({ code: '22P02' });
     } finally {
       await client.query('ROLLBACK').catch(() => undefined);

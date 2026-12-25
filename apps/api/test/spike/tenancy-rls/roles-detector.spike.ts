@@ -19,7 +19,13 @@ describe('AC-14 papel de aplicação sem bypass', () => {
         [APP_ROLE],
       );
       expect(rows).toEqual([
-        { rolsuper: false, rolbypassrls: false, rolcreaterole: false, rolcreatedb: false, rolreplication: false },
+        {
+          rolsuper: false,
+          rolbypassrls: false,
+          rolcreaterole: false,
+          rolcreatedb: false,
+          rolreplication: false,
+        },
       ]);
       const members = await client.query(
         `SELECT 1 FROM pg_auth_members WHERE member = (SELECT oid FROM pg_roles WHERE rolname = $1)`,
@@ -34,23 +40,48 @@ describe('AC-14 papel de aplicação sem bypass', () => {
   const superuser = () => adminParams().user;
   const attempts: Array<[string, () => string]> = [
     ['SET ROLE spike_owner', () => `SET ROLE ${OWNER_ROLE}`],
-    ['SET ROLE para o superusuário do compose', () => `SET ROLE "${superuser()}"`],
-    ['SET SESSION AUTHORIZATION', () => `SET SESSION AUTHORIZATION ${OWNER_ROLE}`],
-    ['DISABLE ROW LEVEL SECURITY', () => 'ALTER TABLE spike_class DISABLE ROW LEVEL SECURITY'],
-    ['NO FORCE ROW LEVEL SECURITY', () => 'ALTER TABLE spike_class NO FORCE ROW LEVEL SECURITY'],
+    [
+      'SET ROLE para o superusuário do compose',
+      () => `SET ROLE "${superuser()}"`,
+    ],
+    [
+      'SET SESSION AUTHORIZATION',
+      () => `SET SESSION AUTHORIZATION ${OWNER_ROLE}`,
+    ],
+    [
+      'DISABLE ROW LEVEL SECURITY',
+      () => 'ALTER TABLE spike_class DISABLE ROW LEVEL SECURITY',
+    ],
+    [
+      'NO FORCE ROW LEVEL SECURITY',
+      () => 'ALTER TABLE spike_class NO FORCE ROW LEVEL SECURITY',
+    ],
     ['DROP POLICY', () => 'DROP POLICY tenant_isolation ON spike_class'],
     ['ALTER ROLE BYPASSRLS', () => `ALTER ROLE ${APP_ROLE} BYPASSRLS`],
-    ['CREATE TABLE em public', () => 'CREATE TABLE public.spike_intruder (id int)'],
+    [
+      'CREATE TABLE em public',
+      () => 'CREATE TABLE public.spike_intruder (id int)',
+    ],
     ['CREATE TABLE em app', () => 'CREATE TABLE app.spike_intruder (id int)'],
     ['CREATE TEMP TABLE', () => 'CREATE TEMP TABLE spike_intruder (id int)'],
-    ['CREATE FUNCTION em public', () => 'CREATE FUNCTION public.spike_f() RETURNS int LANGUAGE sql AS $$ SELECT 1 $$'],
-    ['CREATE FUNCTION em app', () => 'CREATE FUNCTION app.spike_f() RETURNS int LANGUAGE sql AS $$ SELECT 1 $$'],
+    [
+      'CREATE FUNCTION em public',
+      () =>
+        'CREATE FUNCTION public.spike_f() RETURNS int LANGUAGE sql AS $$ SELECT 1 $$',
+    ],
+    [
+      'CREATE FUNCTION em app',
+      () =>
+        'CREATE FUNCTION app.spike_f() RETURNS int LANGUAGE sql AS $$ SELECT 1 $$',
+    ],
   ];
 
   it.each(attempts)('falha com erro de permissão: %s', async (_label, sql) => {
     const client = await appPgClient();
     try {
-      await expect(client.query(sql())).rejects.toMatchObject({ code: '42501' });
+      await expect(client.query(sql())).rejects.toMatchObject({
+        code: '42501',
+      });
     } finally {
       await client.end();
     }
@@ -60,7 +91,9 @@ describe('AC-14 papel de aplicação sem bypass', () => {
     const client = await appPgClient();
     try {
       await client.query('SET row_security = off');
-      await expect(client.query('SELECT * FROM spike_class')).rejects.toMatchObject({
+      await expect(
+        client.query('SELECT * FROM spike_class'),
+      ).rejects.toMatchObject({
         code: '42501',
       });
     } finally {
@@ -122,7 +155,9 @@ describe('AC-15 detector de tabelas sem isolamento', () => {
         globals: [...GLOBAL_TABLES, 'spike_fantasma'],
         benchmark: BENCHMARK_EXCEPTIONS,
       });
-      expect(report).toEqual([{ table: 'spike_fantasma', reason: 'listed_but_missing' }]);
+      expect(report).toEqual([
+        { table: 'spike_fantasma', reason: 'listed_but_missing' },
+      ]);
     } finally {
       await client.end();
     }
