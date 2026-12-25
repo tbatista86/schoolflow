@@ -9,7 +9,7 @@
 
 - [x] 2.1 Adicionar `format:check` (`prettier --check` com os globs do `format`) e corrigir arquivos divergentes; verificar `npm run format:check` com saída 0.
 - [x] 2.2 Criar `tsconfig.typecheck.json` (inclui `src/**` e `test/**`, exclui `test/spike/**`, `generated`, `dist`) e o script `typecheck` (D3); verificar: saída 0 sem o diretório `generated/`; falha ao inserir erro de tipo em `src/` e em `test/app.e2e-spec.ts`; nenhum erro reportado de `test/spike`.
-- [ ] 2.3 Confirmar `lint`, `test`, `test:e2e` e `build` passando a partir de um clone limpo (`npm ci` + scripts), sem `prisma generate`; registrar os resultados no PR.
+- [x] 2.3 Confirmar `lint`, `test`, `test:e2e` e `build` passando a partir de um clone limpo (`npm ci` + scripts), sem `prisma generate`; registrar os resultados no PR.
 
 ## 3. Gates da web
 
