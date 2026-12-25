@@ -19,7 +19,9 @@
     "test:cov": "vitest run --coverage",
     "test:debug": "vitest --inspect-brk --no-file-parallelism",
     "test:e2e": "vitest run --config ./vitest.config.e2e.ts",
-    "test:spike": "vitest run --config ./vitest.config.spike.ts"
+    "test:spike": "vitest run --config ./vitest.config.spike.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.typecheck.json",
+    "format:check": "prettier --check \"src/**/*.ts\" \"test/**/*.ts\""
   },
   "dependencies": {
     "@nestjs/common": "^12.0.1",
