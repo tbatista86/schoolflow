@@ -1,0 +1,166 @@
+# Design: ci-foundation
+
+## Context
+
+Motivação em `proposal.md`. Requisitos em `openspec/specs/ci-quality-gates/spec.md` (alvo) e no delta desta change. Escopo e critérios de conclusão herdados do design arquivado `2026-12-24-delivery-architecture` (seção "Changes de implementação", item 1, e seção "CI").
+
+Fatos verificados no repositório (commit `97ba072`):
+
+- **Monorepo sem workspaces.** `apps/api` e `apps/web` são projetos npm independentes, cada um com `package-lock.json` (lockfileVersion 3). A raiz tem `package.json` sem dependências e sem lockfile; `engines.node >=20.19`. Não há arquivo de versão do Node. `apps/web` declara `packageManager: npm@11.19.0`. Ambiente local: Node 24.21.0, npm 11.19.0.
+- **`packages/contracts`:** só `.d.ts`, consumido pelas apps via `paths` do tsconfig. Sem `package.json`; é verificado indiretamente pela compilação das apps.
+- **API (`apps/api`), scripts existentes:** `lint` (`oxlint --type-aware src/ test/`), `test` (`vitest run`, `**/*.spec.ts`), `test:e2e` (sem banco hoje: `AppModule` não importa Prisma), `build` (`nest build`, `tsconfig.build.json` exclui `test` e `*spec.ts`), `format` (só escreve). Não há `format:check` nem verificação de tipos dos testes.
+- **API, tipos dos testes:** `tsconfig.json` não tem `include`, logo cobre `test/spike/**`, que importa clientes Prisma gerados em `generated/` (ignorados pelo Git).
+- **Web (`apps/web`), scripts existentes:** `build` (`ng build`, configuração padrão `production`, `strictTemplates: true`), `test` (`ng test`, builder `@angular/build:unit-test`). Prettier instalado, sem script. Sem lint.
+- **OpenSpec:** CLI `@fission-ai/openspec@2.4.1` instalado globalmente na máquina local; não é dependência de nenhum `package.json`.
+- **GitHub:** repositório público; `main` sem branch protection e sem rulesets; único workflow `secret-scan`.
+
+## Goals / Non-Goals
+
+**Goals:** todos os requisitos de `ci-quality-gates`, exceto "Database-backed tests run against PostgreSQL 17" e "Tenant isolation gates once the capability exists"; os requisitos adicionados pelo delta.
+
+**Non-Goals:** gates de banco e de isolamento; build e varredura de imagens (`container-images`); deploy; mudar a estrutura do monorepo (sem workspaces, sem Nx, conforme ADR-001/README); cache de build do Angular ou do TypeScript; verificação de tipos e execução do spike `tenancy-rls-spike`.
+
+## Decisions
+
+Decisões D2, D3, D5, D7, D9 (ferramenta) e D4 (lint) aprovadas pelo Tech Lead em 2026-12-25.
+
+### D1. Topologia dos workflows
+
+- `ci.yml` (`pull_request` para `main` e `push` em `main`): jobs `api`, `web`, `openspec`, `vulnerability-policy`, `workflow-lint`.
+- `secret-scan.yml` (existente, mantido como workflow próprio, referências corrigidas).
+- `codeql.yml` (`pull_request`, `push` em `main` e agendamento semanal).
+- Cada job de app executa seus gates em steps sequenciais, com `working-directory` da app. O nome do check identifica a app.
+- **Todos os gates obrigatórios reportam status em todo PR para a `main`:** sem `paths`/`paths-ignore` nos workflows com checks obrigatórios, sem `if:` em nível de job que possa pular um check obrigatório, e sem `[skip ci]` aceito como forma de contornar (um check ausente deixa o PR bloqueado pelo ruleset, nunca liberado). Nomes de job estáveis, pois são os nomes registrados no ruleset.
+- `concurrency` por `workflow + ref` com `cancel-in-progress: true` só para eventos `pull_request`; um run cancelado é substituído pelo run do commit mais novo, que reporta os mesmos checks.
+- **Alternativa rejeitada:** um job por gate (matriz app × gate). Multiplica instalações e checks obrigatórios sem ganho de diagnóstico.
+
+### D2. Instalação e runtime (aprovado)
+
+- `npm ci` em cada app. Falha se `package.json` e lockfile divergem.
+- **`.nvmrc` na raiz com `24.21.0`, fonte única da versão do Node.** Todo job que instala ou executa uma app usa `actions/setup-node` com `node-version-file: .nvmrc`. Nenhum workflow declara `node-version` literal (conferido na revisão do PR e no checklist do inventário).
+- **Coerência com `engines`:** `24.21.0` satisfaz `engines.node >=20.19` da raiz, que não é alterado nesta change. As apps não declaram `engines`. Um step do job `workflow-lint` verifica que o `.nvmrc` satisfaz o `engines` da raiz com o pacote `semver` em versão exata (`npx --yes semver@<exata> -r "<engines>" "$(cat .nvmrc)"`), registrado no inventário. Mudar um dos dois de forma incompatível falha o gate.
+- Atualização do `.nvmrc` por PR manual (o Dependabot não cobre esse arquivo).
+
+### D3. Gates da API (typecheck aprovado)
+
+| Gate | Comando | Situação |
+|---|---|---|
+| Formato | `npm run format:check` → `prettier --check "src/**/*.ts" "test/**/*.ts"` (mesmos globs do `format`) | script novo |
+| Lint | `npm run lint` | existente |
+| Tipos | `npm run typecheck` → `tsc --noEmit -p tsconfig.typecheck.json` | script e tsconfig novos |
+| Testes | `npm test` | existente |
+| e2e | `npm run test:e2e` | existente; sem banco hoje |
+| Build | `npm run build` | existente |
+
+- **`tsconfig.typecheck.json`** estende `tsconfig.json`, com `include: ["src/**/*.ts", "test/**/*.ts"]` e `exclude: ["test/spike/**", "node_modules", "dist", "generated"]`.
+  - Cobre todo o código de produção (`src/**`, incluindo os arquivos que o `build` compila) e os testes unitários e e2e.
+  - **Exclui explicitamente `test/spike`**, prova arquivada executada só por `test:spike`. Nenhum `prisma generate` é executado no CI para satisfazer o spike.
+  - Prova de cobertura: a task de implementação insere um erro de tipo em `src/` e em `test/` e confirma a falha; e confirma que o gate passa sem o diretório `generated/`.
+- O `build` continua sendo o gate de compilação de produção; o `typecheck` acrescenta os testes.
+- `test:e2e` entra como gate enquanto não precisar de banco. Quando a `database-foundation` ligar o `AppModule` ao Prisma, ela move o e2e para o gate de banco.
+
+### D4. Gates da web (lint aprovado)
+
+| Gate | Comando | Situação |
+|---|---|---|
+| Formato | `npm run format:check` → `prettier --check "src/**/*.{ts,html,scss}"` | script novo |
+| Lint | `npm run lint` → `ng lint` | script novo, via angular-eslint 21.x |
+| Tipos + templates | `npm run build` (AOT, `strictTemplates`) | existente |
+| Testes | `npm test -- <flag de execução única>` | flag a confirmar com `ng test --help` na versão instalada |
+| Build | o mesmo `npm run build` | existente |
+
+- **Lint:** `angular-eslint` na **major 21**, alinhada ao Angular 21.2. A instalação fixa a major no `package.json` e a versão exata no lockfile; uma major diferente da do Angular é recusada na revisão.
+- O gate de tipos da web é o compilador Angular; um `tsc` isolado não substitui (spec).
+
+### D5. Validação OpenSpec (aprovado)
+
+- Job `openspec`: `npx --yes @fission-ai/openspec@2.4.1 validate --all --strict` (flags confirmadas com `openspec validate --help` na implementação).
+- Versão `2.4.1` fixada no workflow e registrada no inventário de ferramentas. Atualização por PR que muda os dois.
+
+### D6. Gitleaks
+
+- Mantém `fetch-depth: 0` e o escopo atual (histórico completo em PR e push na `main`).
+- `actions/checkout` por SHA completo; imagem `zricethezav/gitleaks` por digest (`@sha256:...`), registrada no inventário.
+- Allow-list, se surgir, só por fingerprint de finding com motivo (`.gitleaksignore`), nunca por caminho.
+
+### D7. Política de vulnerabilidades (aprovado)
+
+- **Arquivo único versionado** `security/vulnerability-policy.json`: limiar (`high`) e exceções `{ id, scope, reason, recorded, expires }`, com `scope` como `npm:api`, `npm:web` (e, futuramente, `image:*` na `container-images`).
+- **Verificador próprio** `scripts/ci/vulnerability-policy.mjs`, sem dependências externas, que lê `npm audit --json` de cada app.
+- **Falha (fail-closed) em qualquer um destes casos:**
+  - vulnerabilidade `high` ou `critical` sem exceção válida para o mesmo `id` e `scope`;
+  - exceção vencida (data do relógio do runner, sem edição manual);
+  - exceção sem `id`, `scope`, `reason` não vazio, `recorded` ou `expires`, ou com data inválida;
+  - `expires - recorded > 90 dias`, ou `recorded` no futuro;
+  - arquivo de política ausente, ilegível, JSON inválido ou com campo desconhecido;
+  - `npm audit` que falha por erro de execução (rede, registro), saída vazia ou JSON que não segue o formato esperado;
+  - severidade desconhecida (tratada como `critical`).
+- Exceção sem achado correspondente gera aviso no log (não falha), para limpeza.
+- **Testes obrigatórios:** `node --test` com fixtures cobrindo cada caso acima e o caminho feliz, executados no mesmo job antes do verificador. O job falha se os testes falharem.
+
+### D8. CodeQL
+
+- `github/codeql-action` (por SHA), linguagem `javascript-typescript`, `build-mode: none`, `security-events: write` só nesse job.
+- Bloqueio pela regra de code scanning do ruleset (alertas de segurança `high` ou superior), disponível em repositório público. Se indisponível, o check do CodeQL entra como obrigatório.
+- Dismiss exige motivo no próprio alerta (política documentada no inventário de gates).
+
+### D9. Permissões mínimas, forks e fixação (zizmor aprovado)
+
+- **`GITHUB_TOKEN` com permissões mínimas:**
+  - `permissions: contents: read` no topo de todo workflow;
+  - jobs só elevam o que usam: `security-events: write` no CodeQL; nenhum outro job desta change precisa de escrita;
+  - padrão do repositório para o token configurado como somente leitura (Settings > Actions > Workflow permissions), para que um workflow sem `permissions` não herde escrita;
+  - `actions/checkout` com `persist-credentials: false`.
+- **Forks:** só o evento `pull_request`; nenhum `pull_request_target` ou `workflow_run` executando código do PR; nenhum segredo usado pelos gates; aprovação obrigatória para runs de contribuidores externos de primeira vez.
+- **zizmor** no job `workflow-lint`, com versão exata no inventário. Política: **toda action referenciada por SHA completo de 40 caracteres, inclusive as de `actions/*` e `github/*`** (configuração da auditoria `unpinned-uses` exigindo hash para todos os `uses:`). Também falha em triggers perigosos, permissões excessivas e credenciais persistidas.
+- **Inventário de ferramentas** (`docs/architecture/ci-tools.md`): cada action (SHA + versão legível), imagem (digest) e ferramenta executada em `run:` (versão exata), com origem. O zizmor cobre os `uses:`; o restante é conferido na revisão do PR.
+- Se o plano oferecer a política "require actions to be pinned to a full-length commit SHA", ela é ativada como camada extra.
+
+### D10. Cache sem compartilhamento entre fronteiras de confiança
+
+- Único cache: `actions/setup-node` com `cache: npm` e `cache-dependency-path` no lockfile de cada app. Guarda o cache de downloads do npm (conteúdo endereçado por hash), com chave derivada do hash do lockfile.
+- Sem cache de `node_modules`, `dist`, `.angular/cache`, `tsbuildinfo`, nem `actions/cache` manual.
+- **Fronteiras:**
+  - PR → `main`: o escopo de cache do GitHub Actions impede que a `main` restaure cache escrito no ref de um PR; PRs só leem o próprio ref e o da base;
+  - integridade: o `npm ci` verifica cada tarball contra o `integrity` do lockfile; cache adulterado não é usado;
+  - jobs privilegiados: o job do CodeQL (único com escrita) não restaura nem grava cache. Workflows futuros com escrita ou segredos (release, deploy) seguem a mesma regra, registrada no inventário para a `container-images`.
+
+### D11. Inventário de checks e ativação do ruleset
+
+- **Inventário** `docs/architecture/ci-gates.md`: nome exato de cada check obrigatório (`<workflow> / <job>`), o que verifica, a change que o ativou, a regra de remoção (change aprovada + inventário no mesmo PR) e os gates futuros (banco, isolamento) com a change responsável.
+- **Referência do ruleset** versionada em `docs/architecture/main-ruleset.json`: alvo `main`, PR obrigatório com 0 aprovações (mantenedor único, declarado), checks obrigatórios do inventário com branch atualizada, bloqueio de push direto (via PR obrigatório), force push e deleção, lista de bypass vazia, regra de code scanning (D8).
+- **Procedimento de ativação** (executado pelo Tech Lead, documentado no inventário):
+  1. Confirmar, no PR da change, que todos os checks do inventário rodaram e estão verdes com os nomes exatos.
+  2. Configurar o token padrão como somente leitura e a aprovação para contribuidores externos de primeira vez.
+  3. Criar o ruleset a partir de `main-ruleset.json` (`gh api -X POST repos/{owner}/{repo}/rulesets --input docs/architecture/main-ruleset.json`) em modo `active`.
+  4. Verificar com `gh api repos/{owner}/{repo}/rulesets/<id>` que checks e bypass coincidem com o arquivo.
+  5. Tentar push direto de teste na `main` e confirmar recusa.
+  6. Fazer o merge do PR da change pelo fluxo normal, já sob o ruleset.
+  - **Rollback:** desativar o ruleset (`enforcement: disabled`) e reverter o PR; registrar o motivo.
+- **Conferência inventário × ruleset:** manual na ativação e em todo PR que altera gates (checklist do PR). Automação só se o `GITHUB_TOKEN` com `contents: read` puder ler rulesets; nenhum PAT de longa duração é introduzido para isso.
+
+### D12. Dependabot
+
+- `npm` em `/apps/api` e `/apps/web`, `github-actions` em `/`, cadência semanal. Os PRs passam pelos mesmos gates (sem segredos no evento `pull_request` do Dependabot).
+
+## Risks / Trade-offs
+
+- [O CI pode revelar falhas pré-existentes (formato, lint da web, `npm audit` com altas)] → os gates rodam localmente primeiro; correção ou exceção com prazo antes do ruleset.
+- [Flag de execução única do `ng test` diferente do esperado] → confirmada com `ng test --help` antes do workflow.
+- [`npm audit` indisponível falha o gate] → aceito por desenho (fail-closed); reexecução manual.
+- [Ruleset sem bypass trava o mantenedor se um check for renomeado] → nomes estáveis no inventário; renomear exige alterar ruleset e inventário no mesmo PR, com desativação temporária registrada.
+- [Spike fora do typecheck pode quebrar sem aviso] → aceito: é prova arquivada, fora do CI; executado manualmente por `test:spike` quando necessário.
+- [Atualizações de SHA geram ruído] → Dependabot `github-actions` semanal e agrupado.
+
+## Migration Plan
+
+1. Scripts novos e correções locais até todos os gates passarem na máquina.
+2. Workflows e inventários num PR desta branch; os checks rodam, ainda não obrigatórios.
+3. PRs de teste demonstram os critérios de conclusão.
+4. Tech Lead executa o procedimento de ativação (D11).
+
+**Rollback:** procedimento de D11. Nenhum dado ou ambiente é afetado.
+
+## Open Questions
+
+- Cadência e agrupamento exatos do Dependabot (ajustáveis sem mudar specs ou tasks).
