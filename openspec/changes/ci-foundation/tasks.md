@@ -13,10 +13,10 @@
 
 ## 3. Gates da web
 
-- [ ] 3.1 Adicionar `format:check` (`prettier --check "src/**/*.{ts,html,scss}"`) e corrigir divergências; verificar saída 0.
-- [ ] 3.2 Adicionar `angular-eslint` na major 21 (`ng add angular-eslint@21`) e o script `lint`; verificar `npm run lint` com saída 0, major 21 no `package.json` e versão exata no lockfile.
-- [ ] 3.3 Confirmar a flag de execução única com `npx ng test --help` e documentá-la no script ou no workflow; verificar que `npm test` com a flag termina sem modo watch.
-- [ ] 3.4 Confirmar que `npm run build` falha ao ligar um template a uma propriedade inexistente; verificar localmente e reverter.
+- [x] 3.1 Adicionar `format:check` (`prettier --check "src/**/*.{ts,html,scss}"`) e corrigir divergências; verificar saída 0.
+- [x] 3.2 Adicionar `angular-eslint` na major 21 (`ng add angular-eslint@21`) e o script `lint`; verificar `npm run lint` com saída 0, major 21 no `package.json` e versão exata no lockfile.
+- [x] 3.3 Confirmar a flag de execução única com `npx ng test --help` e documentá-la no script ou no workflow; verificar que `npm test` com a flag termina sem modo watch.
+- [x] 3.4 Confirmar que `npm run build` falha ao ligar um template a uma propriedade inexistente; verificar localmente e reverter.
 
 ## 4. Política de vulnerabilidades (fail-closed)
 
