@@ -12,7 +12,7 @@ A `main` aceita hoje push direto e o único CI é o `secret-scan`, que usa duas 
 - Gates da web: verificação de formato e lint com angular-eslint 21 (scripts novos), compilador Angular com `strictTemplates` via `build` de produção (existente), testes em execução única (flag a confirmar), `build`.
 - Gate de validação OpenSpec em modo estrito, com o CLI fixado em `2.4.1`.
 - Gitleaks no histórico completo, agora com action por SHA e imagem por digest (**altera** o workflow `secret-scan` existente).
-- Política de vulnerabilidades compartilhada (D24), parte do `npm audit`: verificador próprio testado, fail-closed, com exceções justificadas e com validade.
+- Política de vulnerabilidades compartilhada (D24 do design arquivado `2026-12-24-delivery-architecture`; ADR-003, item 7), parte do `npm audit`: verificador próprio testado, fail-closed, com exceções justificadas e com validade.
 - CodeQL para JavaScript/TypeScript, com bloqueio de findings altos ou críticos.
 - Endurecimento: permissões mínimas, PRs de forks sem segredos, actions por SHA completo verificadas pelo zizmor, inventário de ferramentas usadas em `run:`.
 - Cache seguro: apenas o cache de downloads do npm, por lockfile, sem cache de `node_modules` ou de saídas de build.
