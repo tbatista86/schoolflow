@@ -20,16 +20,16 @@
 
 ## 4. Política de vulnerabilidades (fail-closed)
 
-- [ ] 4.1 Criar `security/vulnerability-policy.json` com limiar `high` e lista de exceções vazia (D7); verificar JSON válido.
-- [ ] 4.2 Escrever os testes `node --test` com fixtures para cada caso de falha de D7 (achado alto sem exceção, exceção vencida, sem motivo, sem escopo, data inválida, > 90 dias, `recorded` no futuro, campo desconhecido, política ausente ou inválida, audit com erro ou saída inesperada, severidade desconhecida) e para o caminho feliz; verificar que falham antes do verificador existir.
-- [ ] 4.3 Implementar `scripts/ci/vulnerability-policy.mjs` sem dependências externas; verificar todos os testes de 4.2 passando.
-- [ ] 4.4 Rodar o verificador contra `npm audit --json` das duas apps; tratar achados altos/críticos (atualização ou exceção justificada com validade) até saída 0.
+- [ ] 4.1 Criar `security/vulnerability-policy.json` conforme o esquema estrito de D7/P1 (`{ "version": 1, "threshold": "high", "exceptions": [] }`); verificar JSON válido e chaves exatamente iguais às de P1.
+- [ ] 4.2 Escrever `scripts/ci/vulnerability-policy.test.mjs` (`node --test`) com fixtures em `scripts/ci/fixtures/vulnerability-policy/` (D7/P7) cobrindo todos os "Casos de teste obrigatórios" de D7, incluindo validação de contagens (P4) e pacote com múltiplos advisories; casos de data pela função pura `evaluate` com `today` injetado (P6); verificar que falham antes do verificador existir e registrar a evidência no PR.
+- [ ] 4.3 Implementar `scripts/ci/vulnerability-policy.mjs` sem dependências externas, seguindo o contrato da CLI de D7 (dois escopos obrigatórios, saídas 0/1/2, sem `--now`); verificar todos os testes de 4.2 passando com `node --test "scripts/ci/**/*.test.mjs"`.
+- [ ] 4.4 Gerar os relatórios com `npm audit --json --package-lock-only` das duas apps (D7/P3) e rodar o verificador com `npm:api` e `npm:web`; tratar achados altos/críticos (atualização ou exceção GHSA com `reason` e validade ≤ 90 dias aprovadas pelo Tech Lead) até saída 0.
 
 ## 5. Workflows
 
 - [ ] 5.1 Levantar os SHAs completos das actions (`checkout`, `setup-node`, `codeql-action`), o digest da imagem do gitleaks e as versões exatas de zizmor, `semver` e `@fission-ai/openspec@2.4.1`; registrar em `docs/architecture/ci-tools.md` com origem e versão legível.
 - [ ] 5.2 Corrigir `secret-scan.yml`: `permissions: contents: read`, checkout por SHA com `persist-credentials: false`, gitleaks por digest; verificar o run verde no PR.
-- [ ] 5.3 Criar `ci.yml` com jobs `api`, `web`, `openspec`, `vulnerability-policy`, `workflow-lint` (D1, D2, D5, D9, D10): `node-version-file: .nvmrc`, cache npm por lockfile, sem filtros de caminho nem `if:` de job, `permissions: contents: read`; verificar todos os checks verdes no PR.
+- [ ] 5.3 Criar `ci.yml` com jobs `api`, `web`, `openspec`, `vulnerability-policy`, `workflow-lint` (D1, D2, D5, D7/P8, D9, D10): `node-version-file: .nvmrc`, cache npm por lockfile nos jobs que instalam (o job `vulnerability-policy` não instala e não usa cache; sequência testes → `npm audit` → verificador, sem alterar o `package.json` da raiz), sem filtros de caminho nem `if:` de job, `permissions: contents: read`; verificar todos os checks verdes no PR.
 - [ ] 5.4 Criar `codeql.yml` (D8) com `security-events: write` só no job de análise e sem cache; verificar análise concluída na aba de code scanning.
 - [ ] 5.5 Configurar o zizmor no job `workflow-lint` exigindo SHA completo para todas as actions; verificar que passa nos workflows atuais.
 - [ ] 5.6 Criar `.github/dependabot.yml` (D12); verificar ausência de erro de configuração na aba Dependabot do repositório.

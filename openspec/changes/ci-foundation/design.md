@@ -85,6 +85,8 @@ Decisões D2, D3, D5, D7, D9 (ferramenta) e D4 (lint) aprovadas pelo Tech Lead e
 
 ### D7. Política de vulnerabilidades (aprovado)
 
+Origem: D24 do design arquivado `2026-12-24-delivery-architecture` (ADR-003, item 7). Contrato detalhado (P1–P8 abaixo) aprovado pelo Tech Lead em 2026-12-26.
+
 - **Arquivo único versionado** `security/vulnerability-policy.json`: limiar (`high`) e exceções `{ id, scope, reason, recorded, expires }`, com `scope` como `npm:api`, `npm:web` (e, futuramente, `image:*` na `container-images`).
 - **Verificador próprio** `scripts/ci/vulnerability-policy.mjs`, sem dependências externas, que lê `npm audit --json` de cada app.
 - **Falha (fail-closed) em qualquer um destes casos:**
@@ -97,6 +99,117 @@ Decisões D2, D3, D5, D7, D9 (ferramenta) e D4 (lint) aprovadas pelo Tech Lead e
   - severidade desconhecida (tratada como `critical`).
 - Exceção sem achado correspondente gera aviso no log (não falha), para limpeza.
 - **Testes obrigatórios:** `node --test` com fixtures cobrindo cada caso acima e o caminho feliz, executados no mesmo job antes do verificador. O job falha se os testes falharem.
+
+#### P1. Esquema da política (estrito)
+
+- Raiz com exatamente três chaves: `version` (número `1`), `threshold` (somente `"high"`: um limiar mais alto violaria a ADR-003, item 7; um mais baixo não está aprovado) e `exceptions` (lista).
+- Cada exceção tem exatamente `id`, `scope`, `reason`, `recorded`, `expires`, todos strings.
+- Chave desconhecida, ausente ou com tipo errado, em qualquer nível, falha. `reason` vazio ou só com espaços falha. Par (`id`, `scope`) duplicado falha.
+- `scope` aceito nesta change: `npm:api` ou `npm:web`; qualquer outro falha. Escopos `image:*` e o formato de `id` correspondente são definidos pela `container-images` (com `version: 2`, se necessário).
+
+```json
+{ "version": 1, "threshold": "high", "exceptions": [] }
+```
+
+```json
+{
+  "version": 1,
+  "threshold": "high",
+  "exceptions": [
+    {
+      "id": "GHSA-2c8w-hjqr-mv4x",
+      "scope": "npm:web",
+      "reason": "Afeta só o servidor de desenvolvimento; correção upstream pendente (link do advisory)",
+      "recorded": "2026-12-26",
+      "expires": "2027-03-26"
+    }
+  ]
+}
+```
+
+#### P2. Identificador (escopo npm)
+
+- **No escopo `npm:*`, o `id` é exclusivamente o GHSA** do advisory, extraído de `via[].url` (`https://github.com/advisories/GHSA-…`) e validado por `^GHSA(-[23456789cfghjmpqrvwx]{4}){3}$`. Exceção `npm:*` com `id` fora desse formato falha.
+- Advisory no relatório npm sem URL GHSA válida é formato inesperado (falha).
+- Uma exceção cobre o advisory em todos os pacotes afetados daquele escopo, e só ele.
+- **Essa regra não se aplica à futura política de imagens:** o formato de `id` dos escopos `image:*` (por exemplo, CVE) é decidido na `container-images`.
+
+#### P3. Entrada do verificador
+
+- O verificador **não executa o npm**: só lê arquivos e decide pelo conteúdo, o que permite testes por fixtures.
+- O workflow gera os relatórios a partir do lockfile, sem `npm ci` e sem scripts de instalação, incluindo dependências de desenvolvimento (supply chain do toolchain):
+
+  ```sh
+  npm audit --json --package-lock-only --prefix apps/api > "$RUNNER_TEMP/audit-api.json" || true
+  npm audit --json --package-lock-only --prefix apps/web > "$RUNNER_TEMP/audit-web.json" || true
+  ```
+
+- O `|| true` é seguro: o código de saída do `npm audit` é ambíguo (1 tanto para achado quanto para erro) e quem decide é o conteúdo (P4).
+
+#### P4. Achado × erro operacional; validação de contagens
+
+Um relatório só é válido se tiver:
+
+- `auditReportVersion === 2`;
+- nenhuma chave `error` na raiz (presença de `{"error": …}` é erro operacional);
+- `vulnerabilities` como objeto. Cada entrada representa **um pacote**, com `severity` (string) e `via` (lista de objetos de advisory e/ou nomes de pacote, estes apenas propagação);
+- `metadata.vulnerabilities` como objeto de inteiros ≥ 0, com `total`.
+
+**Validação de contagens:** `metadata.vulnerabilities` conta **pacotes** (entradas de `vulnerabilities`) pela `severity` do pacote, e **não advisories**. Um pacote com vários advisories conta uma única vez. O verificador exige:
+
+- `total` igual ao número de entradas de `vulnerabilities`;
+- para cada severidade presente nas entradas ou em `metadata.vulnerabilities` (exceto `total`), a contagem do metadata (ausente = 0) igual ao número de entradas com aquela `severity`.
+
+Divergência indica saída truncada ou formato inesperado e é erro operacional (saída 2).
+
+- A política é avaliada **por advisory** (objetos em `via`), deduplicados por GHSA dentro do escopo; um pacote com vários advisories tem cada um avaliado e coberto separadamente.
+- Severidades conhecidas: `info`, `low`, `moderate`, `high`, `critical`. Qualquer outra é tratada como `critical`.
+- Arquivo ausente, vazio ou JSON inválido é erro operacional.
+
+#### P5. Datas (UTC)
+
+- Formato estrito `YYYY-MM-DD` com validação de calendário (`2027-02-30` falha).
+- "Hoje" é a data UTC do relógio do runner.
+- `expires` é inclusivo: a exceção vale até o fim desse dia UTC e vence quando hoje > `expires`.
+- `recorded` > hoje falha; `expires` < `recorded` falha; `expires − recorded > 90` dias falha (exatamente 90 é aceito).
+
+#### P6. Relógio nos testes
+
+- O módulo exporta a função pura `evaluate({ policy, audits, today })`; a CLI usa sempre `new Date()`.
+- Não há `--now` nem variável de ambiente para alterar a data (regra de D7: relógio do runner, sem edição manual).
+- Casos dependentes de data são testados pela função pura; os testes da CLI cobrem só entrada e saída, sem dependência de data.
+
+#### P7. Localização
+
+- `scripts/ci/vulnerability-policy.mjs`: CLI e exports; executa como CLI só quando chamado diretamente.
+- `scripts/ci/vulnerability-policy.test.mjs`.
+- `scripts/ci/fixtures/vulnerability-policy/{policy,audit}/*.json`.
+- Execução: `node --test "scripts/ci/**/*.test.mjs"`.
+
+#### P8. Integração com o job `vulnerability-policy` (task 5.3)
+
+- O `package.json` da raiz (versionado, sem dependências nem lockfile) não é alterado.
+- Sequência do job: checkout → `setup-node` com `node-version-file: .nvmrc`, **sem cache** (nada é instalado) → testes (P7) → os dois `npm audit` (P3) → verificador. Se os testes falharem, o job para antes de avaliar qualquer resultado de audit.
+
+#### Contrato da CLI
+
+```sh
+node scripts/ci/vulnerability-policy.mjs --policy security/vulnerability-policy.json \
+  --audit npm:api="$RUNNER_TEMP/audit-api.json" --audit npm:web="$RUNNER_TEMP/audit-web.json"
+```
+
+- **Exige exatamente os dois escopos `npm:api` e `npm:web`**, cada um uma única vez. Escopo ausente, repetido ou desconhecido é erro de uso.
+- **Saída 0:** nenhum advisory com severidade ≥ limiar sem exceção válida. Exceção sem achado correspondente gera `WARN` no stderr, sem falhar.
+- **Saída 1 (violação de política):** uma linha por achado (`scope id severidade pacotes`) ou exceção vencida.
+- **Saída 2 (entrada inválida):** uso incorreto; política ausente, ilegível ou fora do esquema (P1, P2, P5); relatório inválido (P4). Precedência sobre a saída 1. Todos os erros encontrados são listados, não só o primeiro; com política inválida, os relatórios não são avaliados.
+
+#### Casos de teste obrigatórios (task 4.2)
+
+- **Saída 0:** sem achados; só achado `moderate`; achado `high` com exceção válida; `expires` igual a hoje; exatamente 90 dias; exceção sem achado (WARN).
+- **Saída 1:** `high` sem exceção; `critical` sem exceção; exceção com outro escopo; exceção vencida; severidade desconhecida; **um pacote com múltiplos advisories** (um `high` com exceção e outro `high` sem exceção falha; ambos com exceção passa, saída 0; contagem do metadata igual a 1).
+- **Saída 2, política:** ausente; JSON inválido; campo desconhecido na raiz e na exceção; sem `id`, sem `scope`, sem `reason` (um caso por campo); `reason` vazio; data inválida; > 90 dias; `recorded` no futuro; `expires` < `recorded`; `threshold` ≠ `high`; escopo desconhecido; `id` npm fora do formato GHSA; exceção duplicada.
+- **Saída 2, relatório:** vazio; JSON inválido; `{"error": …}`; `auditReportVersion` ≠ 2; `total` divergente; contagem por severidade divergente; advisory sem GHSA.
+- **CLI:** códigos de saída; escopo ausente, repetido ou desconhecido; argumento inválido.
 
 ### D8. CodeQL
 
