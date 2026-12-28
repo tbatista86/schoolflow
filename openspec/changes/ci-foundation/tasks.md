@@ -21,7 +21,7 @@
 ## 4. Política de vulnerabilidades (fail-closed)
 
 - [x] 4.1 Criar `security/vulnerability-policy.json` conforme o esquema estrito de D7/P1 (`{ "version": 1, "threshold": "high", "exceptions": [] }`); verificar JSON válido e chaves exatamente iguais às de P1.
-- [ ] 4.2 Escrever `scripts/ci/vulnerability-policy.test.mjs` (`node --test`) com fixtures em `scripts/ci/fixtures/vulnerability-policy/` (D7/P7) cobrindo todos os "Casos de teste obrigatórios" de D7, incluindo validação de contagens (P4) e pacote com múltiplos advisories; casos de data pela função pura `evaluate` com `today` injetado (P6); verificar que falham antes do verificador existir e registrar a evidência no PR.
+- [x] 4.2 Escrever `scripts/ci/vulnerability-policy.test.mjs` (`node --test`) com fixtures em `scripts/ci/fixtures/vulnerability-policy/` (D7/P7) cobrindo todos os "Casos de teste obrigatórios" de D7, incluindo validação de contagens (P4) e pacote com múltiplos advisories; casos de data pela função pura `evaluate` com `today` injetado (P6); verificar que falham antes do verificador existir e registrar a evidência no PR.
 - [x] 4.3 Implementar `scripts/ci/vulnerability-policy.mjs` sem dependências externas, seguindo o contrato da CLI de D7 (dois escopos obrigatórios, saídas 0/1/2, sem `--now`); verificar todos os testes de 4.2 passando com `node --test "scripts/ci/**/*.test.mjs"`.
 - [x] 4.4 Gerar os relatórios com `npm audit --json --package-lock-only` das duas apps (D7/P3) e rodar o verificador com `npm:api` e `npm:web`; tratar achados altos/críticos (atualização ou exceção GHSA com `reason` e validade ≤ 90 dias aprovadas pelo Tech Lead) até saída 0.
 
