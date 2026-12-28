@@ -152,7 +152,7 @@ Um relatório só é válido se tiver:
 
 - `auditReportVersion === 2`;
 - nenhuma chave `error` na raiz (presença de `{"error": …}` é erro operacional);
-- `vulnerabilities` como objeto. Cada entrada representa **um pacote**, com `severity` (string) e `via` (lista de objetos de advisory e/ou nomes de pacote, estes apenas propagação);
+- `vulnerabilities` como objeto. Cada entrada representa **um pacote**, com `severity` (string) e `via` (lista não vazia de objetos de advisory e/ou nomes de pacote, estes apenas propagação). `via` ausente ou vazio, ou que cite um pacote sem entrada em `vulnerabilities`, torna o relatório inválido (saída 2): sem a origem, um achado alto passaria sem ser avaliado;
 - `metadata.vulnerabilities` como objeto de inteiros ≥ 0, com `total`.
 
 **Validação de contagens:** `metadata.vulnerabilities` conta **pacotes** (entradas de `vulnerabilities`) pela `severity` do pacote, e **não advisories**. Um pacote com vários advisories conta uma única vez. O verificador exige:
@@ -208,8 +208,22 @@ node scripts/ci/vulnerability-policy.mjs --policy security/vulnerability-policy.
 - **Saída 0:** sem achados; só achado `moderate`; achado `high` com exceção válida; `expires` igual a hoje; exatamente 90 dias; exceção sem achado (WARN).
 - **Saída 1:** `high` sem exceção; `critical` sem exceção; exceção com outro escopo; exceção vencida; severidade desconhecida; **um pacote com múltiplos advisories** (um `high` com exceção e outro `high` sem exceção falha; ambos com exceção passa, saída 0; contagem do metadata igual a 1).
 - **Saída 2, política:** ausente; JSON inválido; campo desconhecido na raiz e na exceção; sem `id`, sem `scope`, sem `reason` (um caso por campo); `reason` vazio; data inválida; > 90 dias; `recorded` no futuro; `expires` < `recorded`; `threshold` ≠ `high`; escopo desconhecido; `id` npm fora do formato GHSA; exceção duplicada.
-- **Saída 2, relatório:** vazio; JSON inválido; `{"error": …}`; `auditReportVersion` ≠ 2; `total` divergente; contagem por severidade divergente; advisory sem GHSA.
+- **Saída 2, relatório:** vazio; JSON inválido; `{"error": …}`; `auditReportVersion` ≠ 2; `total` divergente; contagem por severidade divergente; advisory sem GHSA; `via` ausente; `via` vazio; `via` que cita pacote fora do relatório.
 - **CLI:** códigos de saída; escopo ausente, repetido ou desconhecido; argumento inválido.
+
+#### Tratamento dos achados altos (task 4.4)
+
+Aprovado pelo Tech Lead em 2026-12-28.
+
+| App | Override | Corrige | Versão fixada pela dependência | Remover quando |
+|---|---|---|---|---|
+| `api` | `effect` `^3.22.1` | GHSA-7589-6fvf-x4pw | 3.20.0 (`@prisma/config` 7.10.1) | o Prisma trouxer `effect` >= 3.22.1 |
+| `api` | `mysql2` `^3.27.0` | GHSA-f763-mv98-7rv9 | 3.24.4 (`prisma` 7.10.1) | o Prisma trouxer `mysql2` >= 3.27.0 |
+| `web` | `beasties` `^0.5.7` | GHSA-42h4-gpjh-8xhf e GHSA-67qx-9g9r-35qr (`domutils`) | 0.4.1 (`@angular/build` 21.2.34) | o `@angular/build` trouxer `beasties` >= 0.5.7 |
+
+- Os overrides saem das versões que Prisma e Angular fixam. Prisma continua em 7.10.1 e Angular na major 21. O Prisma com essas versões não foi testado contra um banco real; a `database-foundation` repete a verificação.
+- **`domutils` direto rejeitado:** forçar a major 4 sem atualizar o `beasties` quebra o build de produção (`adapter.isTag is not a function`).
+- **`tar` (21 advisories, `npm:web`): exceções até 2027-03-28.** O `tar` 8 passa nos gates, mas quebra a extração do `pacote` (`extract needs input or file`), e o `pacote` mais recente ainda exige `tar` ^7. As exceções são removidas quando o Angular CLI usar `pacote` e `node-gyp` com `tar` >= 8.0.2.
 
 ### D8. CodeQL
 
