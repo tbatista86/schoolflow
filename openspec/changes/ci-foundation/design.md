@@ -269,6 +269,9 @@ Aprovado pelo Tech Lead em 2026-12-28.
 ### D12. Dependabot
 
 - `npm` em `/apps/api` e `/apps/web`, `github-actions` em `/`, cadência semanal. Os PRs passam pelos mesmos gates (sem segredos no evento `pull_request` do Dependabot).
+- **Espera de 7 dias** (`cooldown`) antes de propor uma versão nova, para reduzir o risco de pacote recém-comprometido. Aprovado pelo Tech Lead em 2026-12-28.
+- **Majors do Angular (inclui `angular-eslint`, alinhado à major do Angular em D4) e do Prisma ignoradas:** as versões atuais foram fixadas por decisão; mudar de major exige change própria. Aprovado pelo Tech Lead em 2026-12-28.
+- Um grupo por app para minor e patch, e um para actions; as demais majors vêm em PR próprio.
 
 ## Risks / Trade-offs
 
