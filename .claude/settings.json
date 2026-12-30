@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "ask": [
+      "Agent(subagent_type:angular-specialist)",
+      "Agent(subagent_type:prompt-engineer)",
+      "Agent(subagent_type:architect)",
+      "Agent(subagent_type:tester)",
+      "Agent(subagent_type:openspec-dev)",
+      "Agent(subagent_type:code-reviewer)",
+      "Agent(subagent_type:tech-lead)",
+      "Agent(subagent_type:security-guardian)",
+      "Bash(git commit *)",
+      "Bash(git push *)",
+      "Bash(git merge *)",
+      "Bash(git rebase *)",
+      "Bash(git reset *)",
+      "Bash(gh pr create *)",
+      "Bash(gh pr merge *)",
+      "Bash(npm install *)",
+      "Bash(npm update *)",
+      "Bash(npm uninstall *)",
+      "Bash(openspec archive *)",
+      "Bash(npx prisma migrate *)",
+      "Bash(npx prisma db *)"
+    ]
+  }
+}
