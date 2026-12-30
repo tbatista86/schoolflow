@@ -9,6 +9,7 @@
       "Agent(subagent_type:openspec-dev)",
       "Agent(subagent_type:code-reviewer)",
       "Agent(subagent_type:tech-lead)",
+      "Agent(subagent_type:security-guardian)",
       "Bash(git commit *)",
       "Bash(git push *)",
       "Bash(git merge *)",
