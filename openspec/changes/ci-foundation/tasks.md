@@ -27,11 +27,11 @@
 
 ## 5. Workflows
 
-- [ ] 5.1 Levantar os SHAs completos das actions (`checkout`, `setup-node`, `codeql-action`), o digest da imagem do gitleaks e as versões exatas de zizmor, `semver` e `@fission-ai/openspec@2.4.1`; registrar em `docs/architecture/ci-tools.md` com origem e versão legível.
-- [ ] 5.2 Corrigir `secret-scan.yml`: `permissions: contents: read`, checkout por SHA com `persist-credentials: false`, gitleaks por digest; verificar o run verde no PR.
-- [ ] 5.3 Criar `ci.yml` com jobs `api`, `web`, `openspec`, `vulnerability-policy`, `workflow-lint` (D1, D2, D5, D7/P8, D9, D10): `node-version-file: .nvmrc`, cache npm por lockfile nos jobs que instalam (o job `vulnerability-policy` não instala e não usa cache; sequência testes → `npm audit` → verificador, sem alterar o `package.json` da raiz), sem filtros de caminho nem `if:` de job, `permissions: contents: read`; verificar todos os checks verdes no PR.
-- [ ] 5.4 Criar `codeql.yml` (D8) com `security-events: write` só no job de análise e sem cache; verificar análise concluída na aba de code scanning.
-- [ ] 5.5 Configurar o zizmor no job `workflow-lint` exigindo SHA completo para todas as actions; verificar que passa nos workflows atuais.
+- [x] 5.1 Levantar os SHAs completos das actions (`checkout`, `setup-node`, `codeql-action`), o digest da imagem do gitleaks e as versões exatas de zizmor, `semver` e `@fission-ai/openspec@2.4.1`; registrar em `docs/architecture/ci-tools.md` com origem e versão legível.
+- [x] 5.2 Corrigir `secret-scan.yml`: `permissions: contents: read`, checkout por SHA com `persist-credentials: false`, gitleaks por digest; verificar o run verde no PR.
+- [x] 5.3 Criar `ci.yml` com jobs `api`, `web`, `openspec`, `vulnerability-policy`, `workflow-lint` (D1, D2, D5, D7/P8, D9, D10): `node-version-file: .nvmrc`, cache npm por lockfile nos jobs que instalam (o job `vulnerability-policy` não instala e não usa cache; sequência testes → `npm audit` → verificador, sem alterar o `package.json` da raiz), sem filtros de caminho nem `if:` de job, `permissions: contents: read`; verificar todos os checks verdes no PR.
+- [x] 5.4 Criar `codeql.yml` (D8) com `security-events: write` só no job de análise e sem cache; verificar análise concluída na aba de code scanning.
+- [x] 5.5 Configurar o zizmor no job `workflow-lint` exigindo SHA completo para todas as actions; verificar que passa nos workflows atuais.
 - [ ] 5.6 Criar `.github/dependabot.yml` (D12); verificar ausência de erro de configuração na aba Dependabot do repositório.
 
 ## 6. Inventário de checks e ruleset

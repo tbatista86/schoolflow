@@ -1,0 +1,6 @@
+# Toda action por SHA completo, inclusive actions/* e github/* (design D9 da ci-foundation).
+rules:
+  unpinned-uses:
+    config:
+      policies:
+        '*': hash-pin
